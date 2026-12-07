@@ -10,38 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CalendarRouteImport } from './routes/calendar'
-import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpgradeRouteImport } from './routes/upgrade'
-import { Route as BlogIndexRouteImport } from './routes/blog/index'
-import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as CChatIdRouteImport } from './routes/c.$chatId'
-import { Route as ApiGarminCallRouteImport } from './routes/api/garmin/call'
-import { Route as ApiGarminCallbackRouteImport } from './routes/api/garmin/callback'
-import { Route as ApiGarminConnectRouteImport } from './routes/api/garmin/connect'
-import { Route as ApiGarminDisconnectRouteImport } from './routes/api/garmin/disconnect'
-import { Route as ApiGarminKeyRouteImport } from './routes/api/garmin/key'
-import { Route as ApiGarminStatusRouteImport } from './routes/api/garmin/status'
-import { Route as ApiGarminToolsRouteImport } from './routes/api/garmin/tools'
 import { Route as ApiWebReadRouteImport } from './routes/api/web/read'
 import { Route as ApiWebSearchRouteImport } from './routes/api/web/search'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CalendarRoute = CalendarRouteImport.update({
-  id: '/calendar',
-  path: '/calendar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
@@ -64,54 +43,9 @@ const UpgradeRoute = UpgradeRouteImport.update({
   path: '/upgrade',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogIndexRoute = BlogIndexRouteImport.update({
-  id: '/blog/',
-  path: '/blog/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/blog/$slug',
-  path: '/blog/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CChatIdRoute = CChatIdRouteImport.update({
   id: '/c/$chatId',
   path: '/c/$chatId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminCallRoute = ApiGarminCallRouteImport.update({
-  id: '/api/garmin/call',
-  path: '/api/garmin/call',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminCallbackRoute = ApiGarminCallbackRouteImport.update({
-  id: '/api/garmin/callback',
-  path: '/api/garmin/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminConnectRoute = ApiGarminConnectRouteImport.update({
-  id: '/api/garmin/connect',
-  path: '/api/garmin/connect',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminDisconnectRoute = ApiGarminDisconnectRouteImport.update({
-  id: '/api/garmin/disconnect',
-  path: '/api/garmin/disconnect',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminKeyRoute = ApiGarminKeyRouteImport.update({
-  id: '/api/garmin/key',
-  path: '/api/garmin/key',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminStatusRoute = ApiGarminStatusRouteImport.update({
-  id: '/api/garmin/status',
-  path: '/api/garmin/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiGarminToolsRoute = ApiGarminToolsRouteImport.update({
-  id: '/api/garmin/tools',
-  path: '/api/garmin/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebReadRoute = ApiWebReadRouteImport.update({
@@ -127,65 +61,32 @@ const ApiWebSearchRoute = ApiWebSearchRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/calendar': typeof CalendarRoute
-  '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
-  '/blog/$slug': typeof BlogSlugRoute
   '/c/$chatId': typeof CChatIdRoute
-  '/blog/': typeof BlogIndexRoute
-  '/api/garmin/call': typeof ApiGarminCallRoute
-  '/api/garmin/callback': typeof ApiGarminCallbackRoute
-  '/api/garmin/connect': typeof ApiGarminConnectRoute
-  '/api/garmin/disconnect': typeof ApiGarminDisconnectRoute
-  '/api/garmin/key': typeof ApiGarminKeyRoute
-  '/api/garmin/status': typeof ApiGarminStatusRoute
-  '/api/garmin/tools': typeof ApiGarminToolsRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/calendar': typeof CalendarRoute
-  '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
-  '/blog/$slug': typeof BlogSlugRoute
   '/c/$chatId': typeof CChatIdRoute
-  '/blog': typeof BlogIndexRoute
-  '/api/garmin/call': typeof ApiGarminCallRoute
-  '/api/garmin/callback': typeof ApiGarminCallbackRoute
-  '/api/garmin/connect': typeof ApiGarminConnectRoute
-  '/api/garmin/disconnect': typeof ApiGarminDisconnectRoute
-  '/api/garmin/key': typeof ApiGarminKeyRoute
-  '/api/garmin/status': typeof ApiGarminStatusRoute
-  '/api/garmin/tools': typeof ApiGarminToolsRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/calendar': typeof CalendarRoute
-  '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
-  '/blog/$slug': typeof BlogSlugRoute
   '/c/$chatId': typeof CChatIdRoute
-  '/blog/': typeof BlogIndexRoute
-  '/api/garmin/call': typeof ApiGarminCallRoute
-  '/api/garmin/callback': typeof ApiGarminCallbackRoute
-  '/api/garmin/connect': typeof ApiGarminConnectRoute
-  '/api/garmin/disconnect': typeof ApiGarminDisconnectRoute
-  '/api/garmin/key': typeof ApiGarminKeyRoute
-  '/api/garmin/status': typeof ApiGarminStatusRoute
-  '/api/garmin/tools': typeof ApiGarminToolsRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
@@ -193,86 +94,42 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/calendar'
-    | '/dashboard'
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/upgrade'
-    | '/blog/$slug'
     | '/c/$chatId'
-    | '/blog/'
-    | '/api/garmin/call'
-    | '/api/garmin/callback'
-    | '/api/garmin/connect'
-    | '/api/garmin/disconnect'
-    | '/api/garmin/key'
-    | '/api/garmin/status'
-    | '/api/garmin/tools'
     | '/api/web/read'
     | '/api/web/search'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/calendar'
-    | '/dashboard'
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/upgrade'
-    | '/blog/$slug'
     | '/c/$chatId'
-    | '/blog'
-    | '/api/garmin/call'
-    | '/api/garmin/callback'
-    | '/api/garmin/connect'
-    | '/api/garmin/disconnect'
-    | '/api/garmin/key'
-    | '/api/garmin/status'
-    | '/api/garmin/tools'
     | '/api/web/read'
     | '/api/web/search'
   id:
     | '__root__'
     | '/'
-    | '/calendar'
-    | '/dashboard'
     | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/upgrade'
-    | '/blog/$slug'
     | '/c/$chatId'
-    | '/blog/'
-    | '/api/garmin/call'
-    | '/api/garmin/callback'
-    | '/api/garmin/connect'
-    | '/api/garmin/disconnect'
-    | '/api/garmin/key'
-    | '/api/garmin/status'
-    | '/api/garmin/tools'
     | '/api/web/read'
     | '/api/web/search'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CalendarRoute: typeof CalendarRoute
-  DashboardRoute: typeof DashboardRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UpgradeRoute: typeof UpgradeRoute
-  BlogSlugRoute: typeof BlogSlugRoute
   CChatIdRoute: typeof CChatIdRoute
-  BlogIndexRoute: typeof BlogIndexRoute
-  ApiGarminCallRoute: typeof ApiGarminCallRoute
-  ApiGarminCallbackRoute: typeof ApiGarminCallbackRoute
-  ApiGarminConnectRoute: typeof ApiGarminConnectRoute
-  ApiGarminDisconnectRoute: typeof ApiGarminDisconnectRoute
-  ApiGarminKeyRoute: typeof ApiGarminKeyRoute
-  ApiGarminStatusRoute: typeof ApiGarminStatusRoute
-  ApiGarminToolsRoute: typeof ApiGarminToolsRoute
   ApiWebReadRoute: typeof ApiWebReadRoute
   ApiWebSearchRoute: typeof ApiWebSearchRoute
 }
@@ -284,20 +141,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/calendar': {
-      id: '/calendar'
-      path: '/calendar'
-      fullPath: '/calendar'
-      preLoaderRoute: typeof CalendarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms.txt': {
@@ -328,74 +171,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UpgradeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog/': {
-      id: '/blog/'
-      path: '/blog'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof BlogIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog/$slug': {
-      id: '/blog/$slug'
-      path: '/blog/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/c/$chatId': {
       id: '/c/$chatId'
       path: '/c/$chatId'
       fullPath: '/c/$chatId'
       preLoaderRoute: typeof CChatIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/call': {
-      id: '/api/garmin/call'
-      path: '/api/garmin/call'
-      fullPath: '/api/garmin/call'
-      preLoaderRoute: typeof ApiGarminCallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/callback': {
-      id: '/api/garmin/callback'
-      path: '/api/garmin/callback'
-      fullPath: '/api/garmin/callback'
-      preLoaderRoute: typeof ApiGarminCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/connect': {
-      id: '/api/garmin/connect'
-      path: '/api/garmin/connect'
-      fullPath: '/api/garmin/connect'
-      preLoaderRoute: typeof ApiGarminConnectRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/disconnect': {
-      id: '/api/garmin/disconnect'
-      path: '/api/garmin/disconnect'
-      fullPath: '/api/garmin/disconnect'
-      preLoaderRoute: typeof ApiGarminDisconnectRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/key': {
-      id: '/api/garmin/key'
-      path: '/api/garmin/key'
-      fullPath: '/api/garmin/key'
-      preLoaderRoute: typeof ApiGarminKeyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/status': {
-      id: '/api/garmin/status'
-      path: '/api/garmin/status'
-      fullPath: '/api/garmin/status'
-      preLoaderRoute: typeof ApiGarminStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/garmin/tools': {
-      id: '/api/garmin/tools'
-      path: '/api/garmin/tools'
-      fullPath: '/api/garmin/tools'
-      preLoaderRoute: typeof ApiGarminToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/web/read': {
@@ -417,22 +197,11 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CalendarRoute: CalendarRoute,
-  DashboardRoute: DashboardRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UpgradeRoute: UpgradeRoute,
-  BlogSlugRoute: BlogSlugRoute,
   CChatIdRoute: CChatIdRoute,
-  BlogIndexRoute: BlogIndexRoute,
-  ApiGarminCallRoute: ApiGarminCallRoute,
-  ApiGarminCallbackRoute: ApiGarminCallbackRoute,
-  ApiGarminConnectRoute: ApiGarminConnectRoute,
-  ApiGarminDisconnectRoute: ApiGarminDisconnectRoute,
-  ApiGarminKeyRoute: ApiGarminKeyRoute,
-  ApiGarminStatusRoute: ApiGarminStatusRoute,
-  ApiGarminToolsRoute: ApiGarminToolsRoute,
   ApiWebReadRoute: ApiWebReadRoute,
   ApiWebSearchRoute: ApiWebSearchRoute,
 }

@@ -6,12 +6,12 @@
  * then paths stay relative, which browsers and crawlers resolve correctly.
  */
 
-export const SITE_NAME = "Garmin Chat";
+export const SITE_NAME = "Chat Studio";
 
-export const SITE_TAGLINE = "Ask your Garmin data anything";
+export const SITE_TAGLINE = "Your AI chat agent";
 
 export const SITE_DESCRIPTION =
-  "Chat with your Garmin Connect data — sleep, recovery, training load and workouts — with every lookup and reasoning step shown as it happens.";
+  "An AI chat agent that researches the web, reads images, draws charts and remembers what matters — with every step shown as it happens.";
 
 export const SITE_URL = ((import.meta.env["VITE_SITE_URL"] as string | undefined) ?? "").replace(
   /\/+$/,

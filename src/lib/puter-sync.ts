@@ -13,7 +13,7 @@
 import { sanitizeChats, type Chat } from "@/lib/chat";
 import { loadPuter } from "@/lib/puter";
 
-const CLOUD_KEY = "garmin-chat:threads:v1";
+const CLOUD_KEY = "chat-studio:threads:v1";
 /** 400 KB is the KV ceiling; leave headroom for JSON overhead. */
 const MAX_BYTES = 380_000;
 

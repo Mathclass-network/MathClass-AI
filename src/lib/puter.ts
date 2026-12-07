@@ -419,7 +419,7 @@ export async function suggestFollowups(
     {
       role: "system",
       content:
-        'You write the two follow-up questions a user would most likely ask next in a chat about their Garmin training data. Reply with a JSON array of exactly two short questions and nothing else, for example ["How does that compare with last month?", "What should I change tomorrow?"]. Ground each question in the conversation, keep it under 70 characters, and do not repeat a question already answered.',
+        'You write the two follow-up questions a user would most likely ask next in a chat with an AI assistant. Reply with a JSON array of exactly two short questions and nothing else, for example ["Can you give me an example?", "What should I do first?"]. Ground each question in the conversation, keep it under 70 characters, and do not repeat a question already answered.',
     },
     { role: "user", content: transcript },
   ];
@@ -523,7 +523,9 @@ export async function runRound(
             ? (chunk.input as Record<string, unknown>)
             : {};
         const id =
-          typeof chunk.id === "string" ? chunk.id : `call_${Math.random().toString(36).slice(2, 10)}`;
+          typeof chunk.id === "string"
+            ? chunk.id
+            : `call_${Math.random().toString(36).slice(2, 10)}`;
         const call = { id, name, input };
         toolCalls.push(call);
         options.onEvent({ type: "tool", call });

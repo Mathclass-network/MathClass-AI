@@ -26,7 +26,7 @@ function createPostHogLogger() {
   }
 
   const provider = new LoggerProvider({
-    resource: resourceFromAttributes({ "service.name": "garmin-chat-studio" }),
+    resource: resourceFromAttributes({ "service.name": "chat-studio" }),
     processors: [
       new BatchLogRecordProcessor({
         exporter: new OTLPLogExporter({
@@ -37,7 +37,7 @@ function createPostHogLogger() {
     ],
   });
 
-  return provider.getLogger("garmin-chat-studio.posthog");
+  return provider.getLogger("chat-studio.posthog");
 }
 
 const posthogLogger = createPostHogLogger();

@@ -6,7 +6,7 @@ import { isChatSlug } from "@/lib/chat-url";
 export const Route = createFileRoute("/c/$chatId")({
   head: () => ({
     meta: [
-      { title: "Chat — Garmin Chat" },
+      { title: "Chat — Chat Studio" },
       // Chats are personal links, not search results.
       { name: "robots", content: "noindex, nofollow" },
     ],

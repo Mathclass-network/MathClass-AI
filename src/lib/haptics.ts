@@ -8,7 +8,7 @@
  * without threading state through props.
  */
 
-const KEY = "garmin-chat:haptics";
+const KEY = "chat-studio:haptics";
 
 export type HapticKind = "tap" | "select" | "done" | "warn";
 

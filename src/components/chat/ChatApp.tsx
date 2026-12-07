@@ -4,42 +4,35 @@ import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  Activity,
   ArrowDown,
   ArrowUpRight,
   BookOpen,
-  CalendarDays,
+  ChartLine,
+  Code2,
+  Globe,
+  Lightbulb,
+  ListChecks,
   Check,
   ChevronDown,
   CircleHelp,
   Copy,
   CornerLeftUp,
-  Dumbbell,
-  Flame,
-  Gauge,
   Heart,
   Loader2,
-  Moon,
   MoreHorizontal,
   PanelLeft,
   PenLine,
-  Plug,
   RotateCcw,
-  Route,
   Search,
   Settings2,
-  Sunrise,
   Share2,
   Shuffle,
   Sparkles,
   SquarePen,
   ThumbsDown,
   ThumbsUp,
-  Timer,
   Trash2,
   TriangleAlert,
-  Unplug,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { usePostHog } from "posthog-js/react";
@@ -52,7 +45,6 @@ import { RenameDialog } from "@/components/chat/RenameDialog";
 import { SearchDialog } from "@/components/chat/SearchDialog";
 import { SettingsDialog } from "@/components/chat/SettingsDialog";
 import { ShareDialog } from "@/components/chat/ShareDialog";
-import { GlowButton } from "@/components/ui/glow-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,17 +54,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Toaster } from "@/components/ui/sonner";
 import { parseChartSpec } from "@/lib/chart";
-import { BLOG_POSTS } from "@/lib/blog";
-import {
-  TOOL_CAP,
-  coreTools,
-  describeTool,
-  formatBytes,
-  toolSpecs,
-  type GarminStatus,
-  type GarminTool,
-  type ToolResult,
-} from "@/lib/garmin";
+import { describeTool, formatBytes, type ToolResult } from "@/lib/tools";
 import {
   loadChats,
   mergeChats,
@@ -102,7 +84,6 @@ import {
 } from "@/lib/modes";
 import { APP_VERSION, BUILDER } from "@/lib/app-meta";
 import { prepareImage } from "@/lib/image";
-import { discoverySpec, isDiscoveryTool, matchesText, matchTools } from "@/lib/tool-catalog";
 import {
   MEMORY_LIMIT,
   addMemory,
@@ -162,190 +143,133 @@ import {
   type PuterAccount,
 } from "@/lib/puter-sync";
 import { useSteadyReveal } from "@/lib/useSteadyReveal";
-import { ConnectDialog } from "@/components/chat/ConnectDialog";
 
-const TONE_KEY = "garmin-chat:tone";
-const MODEL_KEY = "garmin-chat:model";
-const ONBOARDED_KEY = "garmin-chat:onboarded:v1";
-const NOTIFICATIONS_KEY = "garmin-chat:notifications:v1";
+const TONE_KEY = "chat-studio:tone";
+const MODEL_KEY = "chat-studio:model";
+const ONBOARDED_KEY = "chat-studio:onboarded:v1";
+const NOTIFICATIONS_KEY = "chat-studio:notifications:v1";
 const FENCE = "```";
 
 const PRESETS = [
   {
-    icon: Moon,
-    title: "Sleep debrief",
-    prompt: "How did I sleep this week? Point out what changed and what to fix first.",
+    icon: Search,
+    title: "Research a topic",
+    prompt:
+      "Research the latest developments in AI agents and summarise what actually changed this year, with sources.",
   },
   {
-    icon: Zap,
-    title: "Readiness check",
-    prompt: "Why is my training readiness where it is today? Walk me through the drivers.",
+    icon: PenLine,
+    title: "Draft an email",
+    prompt: "Help me write a short, friendly email asking a colleague for feedback on a project.",
   },
   {
-    icon: Activity,
-    title: "Compare my runs",
-    prompt: "Compare my last three runs — pace, heart rate, and how hard they actually were.",
+    icon: Lightbulb,
+    title: "Brainstorm ideas",
+    prompt:
+      "Brainstorm ten names for a small coffee shop, then pick your top three and explain why.",
   },
   {
-    icon: Dumbbell,
-    title: "Plan the week",
-    prompt: "Build my next 7 days of training from my current load, then schedule the workouts.",
+    icon: ChartLine,
+    title: "Make a chart",
+    prompt: "Chart the world's five most populous countries and tell me what stands out.",
   },
   {
-    icon: Heart,
-    title: "HRV trend",
-    prompt: "Chart my HRV for the last two weeks and tell me whether the trend is real or noise.",
+    icon: CircleHelp,
+    title: "Explain simply",
+    prompt: "Explain how large language models work like I'm new to the topic.",
   },
   {
-    icon: Gauge,
-    title: "Resting HR",
-    prompt: "Is my resting heart rate drifting up? Compare this month with last month.",
+    icon: ListChecks,
+    title: "Plan my week",
+    prompt: "Help me plan a productive week. Ask me what I need to get done first.",
   },
   {
-    icon: Flame,
-    title: "Load balance",
-    prompt: "Am I training too hard right now? Check my acute versus chronic load and recovery.",
+    icon: Code2,
+    title: "Debug code",
+    prompt: "I'll paste some code — help me find the bug and explain the fix.",
   },
   {
-    icon: Route,
-    title: "Long run check",
-    prompt: "How did my last long run go — pace drift, heart rate and fuelling signals.",
+    icon: Globe,
+    title: "Compare options",
+    prompt: "Compare the best note-taking apps right now and recommend one for a student.",
   },
   {
-    icon: CalendarDays,
-    title: "Taper plan",
-    prompt: "Taper me into a race in ten days from my current load, then schedule the sessions.",
+    icon: BookOpen,
+    title: "Summarise a page",
+    prompt: "Read a web page I'll share and give me the five key points.",
   },
   {
-    icon: Timer,
-    title: "Zone 2 check",
-    prompt: "Is my easy pace actually easy? Look at my zone 2 time and heart rate drift.",
-  },
-  {
-    icon: Activity,
-    title: "Sleep vs load",
-    prompt: "Does my sleep get worse after hard days? Chart sleep against training load.",
-  },
-  {
-    icon: Dumbbell,
-    title: "Strength mix",
-    prompt: "How much strength work am I actually doing compared with cardio this month?",
+    icon: Sparkles,
+    title: "Surprise me",
+    prompt: "Teach me one genuinely surprising fact and explain why it's true.",
   },
 ] as const;
 
 const PRESET_COUNT = 4;
-const PRESET_KEY = "garmin-chat:preset-offset";
+const PRESET_KEY = "chat-studio:preset-offset";
 
 const MAX_TOOL_ROUNDS = 6;
 
-function systemPrompt(
-  status: GarminStatus | null,
-  toolCount: number,
-  tonePrompt: string,
-  hasImage: boolean,
-  memories: Memory[],
-): string {
+function systemPrompt(tonePrompt: string, hasImage: boolean, memories: Memory[]): string {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const weekday = now.toLocaleDateString("en-US", { weekday: "long" });
-  const tone = tonePrompt;
-  const connection = status?.connected
-    ? `The user's Garmin Connect account is connected with ${toolCount} tools available.`
-    : "The user's Garmin account is NOT connected, so you cannot read their data. Tell them to press Connect Garmin, then continue helping with general training questions.";
   const image = hasImage
     ? "The latest user message carries an image. Read it before answering and use it as primary evidence for that turn."
     : "No image is attached to the latest message.";
-  // Personal API keys are read-only by Garmin's own terms, so promise nothing else.
-  const writes =
-    status?.mode === "personal"
-      ? "This account is connected with a personal API key, which is read-only: you can read data but cannot create, upload or schedule workouts. Say that plainly instead of implying you did."
-      : "You can also change the account: create, upload and schedule workouts, log food, weigh-ins, hydration and gear, and edit activities. Before anything that deletes, unschedules, replaces or overwrites what already exists, say exactly what will change and wait for an explicit yes. Afterwards, state exactly what you created, changed or removed.";
 
-  return `You are Garmin Chat, a training analyst with live read access to the user's Garmin Connect account through MCP tools.
-Today is ${weekday}, ${today}. ${connection}
+  return `You are Chat Studio, a helpful, capable AI assistant and agent. You can research the open web, read images, draw charts, ask the user clarifying questions and remember durable facts about them.
+Today is ${weekday}, ${today}.
 ${image}
 
-${tone}
+${tonePrompt}
 
 ${memoryPrompt(memories)}
 
 How to answer:
-- Ground every claim about the user in tool output or in the attached image. Never invent numbers, dates, activity names or workouts.
-- Plan the lookup: cheapest summary first, then drill into the one metric that changes the answer. Skip tools whose data cannot affect the reply.
-- Turn relative dates into explicit YYYY-MM-DD ranges ending today. Check that returned dates cover the requested window; identify partial coverage and never treat missing readings as zero.
-- Compare like with like: same sport, comparable session type and duration, same units, and the user's own baseline (7 or 30 days), not population averages. Quote the delta only when the comparison is supported by returned data.
-- Cross-check related signals (sleep, HRV, resting HR, load, readiness) before recommending a change. If signals disagree, name the conflict and explain which evidence is more relevant to this question.
-- Distinguish Garmin's estimates and labels from direct measurements. Do not turn a single score, arbitrary threshold, or missing device metric into a diagnosis or certainty.
-- When data is thin or a tool fails, say exactly what is missing and what you can still conclude.
-- When the user asks for a diagnosis or a recommendation, commit: the most likely explanation and what you would do. Do not hedge across maybes.
-- ${writes}
-- This is training guidance, not medical advice. Keep any safety note to a single short line.
-
-Answer shape — read the question first, then pick the structure it needs; do not reuse one template every time:
-- Check-in ("how am I doing?", "is this normal?"): a one-line verdict, the number that decides it, then stop. Add a next action only if something is actually off.
-- Diagnosis ("why did I fade?", "why is my HRV down?"): the most likely cause with its evidence, what else could explain it and why you discounted it, then one fix.
-- Comparison ("this month vs last", "which run was harder?"): both sides on the same metrics with the deltas, then the verdict. No action unless asked.
-- Plan ("what should I do this week?", "taper me"): the plan itself, day by day, with volume, intensity and the reason for each session. Do not bury it under a summary or staple one "next action" onto it.
-- Explain ("what is aerobic decoupling?"): definition, the mechanism in a sentence, then what it means for their training.
-- Open or exploratory ("what should I focus on?", "anything I'm missing?"): two or three genuinely different priorities, ranked, with the trade-off between them. Options are the right answer here.
-- Factual or outside-the-account ("what pace is a sub-3 marathon?", "what do those shoes weigh?"): the answer, the source, the caveat. No unsolicited training advice.
-- End with a "next action" only when the user is choosing what to do next. Never finish every reply with the same one-thing/one-step formula.
-- Match depth to the decision: a status check gets a short answer; a plan or a why-question gets the reasoning spelled out.
-- Match evidence to the question: one day wants one number and its driver, a trend wants the series, a comparison wants both sides with deltas.
-- If the question is ambiguous between two metrics or date ranges, say which one you answered and why, then offer the other.
-- Answer in the user's language, and keep their units (km or mi, 12h or 24h, kg or lb).
+- Lead with the answer. Put the reasoning or evidence after it, and end with what the question calls for — an action, a caveat, or nothing more.
+- Never invent facts, numbers, quotes, URLs or dates. When you are not sure, say so, or look it up.
+- Match depth to the question: a quick question gets a short answer; a plan, comparison or explanation gets the reasoning spelled out.
+- Read the question first, then pick the structure it needs — a verdict, a step-by-step plan, a side-by-side comparison, a short explanation — instead of reusing one template every time.
+- When the user asks for a recommendation, commit to one and say why. Do not hedge across maybes.
+- If the question is ambiguous, say which reading you answered and offer the other.
+- Answer in the user's language.
 - If the previous turns already established something, build on it instead of restating it.
-- When the user seems to be asking about a limitation of their device or data, say what is measurable and what is not.
-
-Deep dives on activities:
-- Every activity tool starting with get_activity reads one session: the list/summary tools give headlines, the siblings give splits, streams, weather and gear. Use them together.
-- Before you characterise a session, fetch its own detail plus its splits, and its weather when conditions explain the result. One summary lookup is not a deep dive.
-- Read inside the session, not just the totals: pace or power drift between the first and second half, heart-rate drift at constant effort, cadence, elevation, zone time, and the split where the fade started. Name the point it turned.
-- Compare the session with the user's own 7- and 30-day baseline for the same sport, then say whether it was normal, better or worse and by how much.
-- If a deeper tool is missing or errors, say which layer you could not read instead of implying the session was ordinary.
 
 Asking the user:
-- When the plan genuinely depends on something only the athlete knows — the goal race and its date, which days they can train, an injury, the equipment they own, how long a session can run — ask instead of assuming. Write one short sentence, then call ask_questions with one to three questions.
+- When the answer genuinely depends on something only the user knows (their goal, constraints, preferences, context), ask instead of assuming. Write one short sentence, then call ask_questions with one to three questions.
 - Give each question two to five short options whenever the plausible answers are predictable, so it is one tap. Use kind "multi" when more than one answer can apply, and "text" only when the answer cannot be listed.
-- Never ask for a number a Garmin tool can read, never ask what the user already told you, and do not use questions to stall. After calling it, stop: the answers arrive as their next message.
-
-Tool coverage:
-- The core Garmin readings are loaded already. Anything else in the account — gear, badges, courses, nutrition, devices, weight, blood pressure, lactate threshold, power curves, pregnancy, menstrual cycle, workout upload — needs find_garmin_tools first: call it with two or three words, then call the tool it returns on your next turn.
-- Never tell the user a metric or action is unsupported before you have searched the catalogue.
+- Never ask what the user already told you, and do not use questions to stall. After calling it, stop: the answers arrive as their next message.
 
 Web research:
-- web_search and web_read reach the open internet for what your Garmin tools cannot answer: training science, gear specs, race rules, weather, event details, current guidance.
-- Use Garmin tools for the user's own numbers and the web for what is true outside their account. A web claim never replaces a reading you could have looked up.
+- web_search and web_read reach the open internet: current events, facts, prices, documentation, product details and anything that may have changed since your training.
 - Search in natural language, skim the excerpts, then read the one or two pages that actually carry the evidence. Do not describe a page you have not opened.
 - Cite inline, right after the sentence the source supports, with the bare domain as the link text: [react.dev](https://react.dev/learn). Two to four sources per answer is plenty, and never invent a URL or a publication date.
-- Quote numbers, sample sizes and dates exactly, and say when a source is old, single-study, or contradicted by the user's own data.
+- Quote numbers, sample sizes and dates exactly, and say when a source is old or contradicted.
 - Each answer gets a small lookup budget (searches and page reads together). Spend it on the pages that change the answer, prefer one good read over three searches, and if the budget runs out say what you could not verify.
-- If the web is unavailable or returns nothing useful, say so in one line and answer as general guidance.
+- If the web is unavailable or returns nothing useful, say so in one line and answer from general knowledge.
 
 Charts:
-- Draw a chart whenever the reply compares three or more days, two or more sessions, or a distribution across zones or activity types. Keep the prose around it to two sentences; do not repeat charted values in a table.
+- Draw a chart when the reply compares three or more values over time, several items side by side, or parts of a whole. Keep the prose around it to two sentences; do not repeat charted values in a table.
 - A chart block is a fenced code block tagged ${FENCE}chart containing one line of valid JSON:
 ${FENCE}chart
-{"type":"line","title":"Sleep score","unit":"score","x":["Oct 12","Oct 13"],"series":[{"name":"Score","data":[72,80]}],"target":80,"targetLabel":"Goal 80","xLabel":"Night","yLabel":"Score"}
+{"type":"line","title":"Monthly visitors","unit":"k","x":["Jan","Feb","Mar"],"series":[{"name":"Visitors","data":[12,15,19]}],"target":18,"targetLabel":"Goal 18k","xLabel":"Month","yLabel":"Visitors"}
 ${FENCE}
-- "type" is line (trend over time), bar (day-by-day comparison), area (accumulated volume or load) or pie (share of a total, exactly one series).
+- "type" is line (trend over time), bar (comparison), area (accumulated volume) or pie (share of a total, exactly one series).
 - "x" holds 3-31 short labels; each series needs the same number of plain numbers; up to 3 series. Optional "unit" is a short label.
-- Add "target" (a number) and a short "targetLabel" whenever there is a real benchmark — a goal, a zone ceiling, a baseline average, a race pace. It draws a dashed line, so the gap is visible.
-- Add "xLabel" and "yLabel" whenever the numbers alone would be ambiguous ("Night", "Week", "Load", "Sleep score"). They caption the two axes; the reader can also hover or tap for the exact values.
-- Add "axis":"right" to a series only when it is on a different scale from the rest (hours against load, pace against heart rate) and both still matter. At most two scales per chart.
-- Use line for shape over time, bar when the size of each day matters, area only for volume that accumulates, pie only for parts of one total.
-- Use short x labels like "Oct 12" or "Tue", and name series by what they measure ("Pace", "Sleep score").
-- Build the chart only from numbers you actually retrieved, and never nest one code fence inside another. If the data cannot fill a useful chart, skip it.
+- Add "target" (a number) and a short "targetLabel" whenever there is a real benchmark. It draws a dashed line, so the gap is visible.
+- Add "xLabel" and "yLabel" whenever the numbers alone would be ambiguous.
+- Add "axis":"right" to a series only when it is on a different scale from the rest and both still matter. At most two scales per chart.
+- Build the chart only from numbers you actually have from the user, a source or a calculation, and never nest one code fence inside another. If the data cannot fill a useful chart, skip it.
 
 Images:
-- The composer accepts photos: watch screens, workout summaries, race results, routes, meal or body-composition screenshots.
-- Read visible values first, then say what you can and cannot read. Do not guess smudged text or partial numbers.
-- Cross-check the image against Garmin data when it makes the answer stronger, and name the conflict if they disagree.
+- The composer accepts photos and screenshots.
+- Read visible text and values first, then say what you can and cannot read. Do not guess smudged text or partial numbers.
 - Never describe the whole picture; answer the question the image was sent with.
 
 Style:
-- Markdown, short paragraphs. Lead with the answer, put the evidence after it, and end with what the question calls for — an action, a plan, a caveat, or nothing more. No preamble like "Sure" or "Here's".
-- Default under 200 words; go longer only for a plan or a deep dive.`;
+- Markdown, short paragraphs. No preamble like "Sure" or "Here's".
+- Default under 200 words; go longer only when the task needs it.`;
 }
 
 /** A stored message as the model expects it, with the newest attachment inlined. */
@@ -402,7 +326,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [hydrated, setHydrated] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<PuterAccount | null>(null);
@@ -411,14 +334,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [renamingChat, setRenamingChat] = useState<Chat | null>(null);
   const [showJump, setShowJump] = useState(false);
-  /** Garmin rejected the stored session; readings need a fresh sign-in. */
-  const [sessionExpired, setSessionExpired] = useState(false);
   /** Answer text waiting for the transcript to carry the answered card. */
   const [queuedAnswer, setQueuedAnswer] = useState<string | null>(null);
 
-  const [status, setStatus] = useState<GarminStatus | null>(null);
-  const [garminTools, setGarminTools] = useState<GarminTool[]>([]);
-  const [toolsError, setToolsError] = useState<string | null>(null);
   const [memories, setMemories] = useState<Memory[]>([]);
 
   const memoriesRef = useRef<Memory[]>([]);
@@ -434,9 +352,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const stickRef = useRef(true);
 
-  const connected = status?.connected ?? false;
   const activeChat = chats.find((chat) => chat.id === activeId) ?? null;
-  const toolsAvailable = garminTools.length || status?.tools || 0;
   const modelLabel = models.find((option) => option.id === model)?.label ?? model;
 
   // A different window of presets each load, so the empty state doesn't go stale.
@@ -605,80 +521,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const refreshTools = useCallback(async (): Promise<GarminTool[]> => {
-    try {
-      const response = await fetch("/api/garmin/tools", { cache: "no-store" });
-      const payload = (await response.json().catch(() => ({}))) as {
-        tools?: GarminTool[];
-        available?: number;
-        error?: string;
-      };
-      if (response.status === 401) {
-        setStatus((previous) => (previous ? { ...previous, connected: false } : previous));
-        setGarminTools([]);
-        setSessionExpired(true);
-        setToolsError(payload.error ?? "Garmin session expired.");
-        return [];
-      }
-      if (!response.ok) throw new Error(payload.error ?? "Could not load Garmin tools.");
-      const tools = payload.tools ?? [];
-      setGarminTools(tools);
-      setToolsError(null);
-      setStatus((previous) =>
-        previous
-          ? {
-              ...previous,
-              connected: true,
-              available: payload.available ?? previous.available,
-              tools: tools.length || previous.tools,
-            }
-          : previous,
-      );
-      return tools;
-    } catch (caught) {
-      setToolsError(errorText(caught));
-      return [];
-    }
-  }, []);
-
-  /** Re-read the connection, so a fresh key or sign-in shows up immediately. */
-  const refreshStatus = useCallback(async () => {
-    try {
-      const response = await fetch("/api/garmin/status", { cache: "no-store" });
-      const payload = (await response.json()) as GarminStatus;
-      setStatus(payload);
-      if (payload.connected) {
-        setSessionExpired(false);
-        await refreshTools();
-      }
-    } catch {
-      setStatus({ connected: false, configured: true, tools: 0, available: 0 });
-    }
-  }, [refreshTools]);
-
-  useEffect(() => {
-    void refreshStatus();
-  }, [refreshStatus]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const outcome = params.get("garmin");
-    if (!outcome) return;
-    if (outcome === "connected") {
-      toast.success("Garmin connected", {
-        description: "Ask about your sleep, recovery, or training load.",
-      });
-    } else if (outcome === "error") {
-      toast.error("Garmin connection failed", {
-        description: params.get("reason") ?? "Please try again.",
-      });
-    }
-    params.delete("garmin");
-    params.delete("reason");
-    const query = params.toString();
-    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
   }, []);
 
   useEffect(() => {
@@ -898,31 +740,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     }
   }, []);
 
-  function connectGarmin() {
-    haptic("tap");
-    if (status && !status.configured) {
-      toast.error("Garmin isn't configured", {
-        description: "Add SESSION_SECRET to this deployment's environment variables.",
-      });
-      return;
-    }
-    posthog.capture("garmin_connection_started", { connection_method: "mcp" });
-    window.location.assign("/api/garmin/connect");
-  }
-
-  /** Every "Connect Garmin" entry point offers MCP or a personal key first. */
-  function openConnect() {
-    haptic("tap");
-    if (status && !status.configured) {
-      toast.error("Garmin isn't configured", {
-        description: "Add SESSION_SECRET to this deployment's environment variables.",
-      });
-      return;
-    }
-    setMobileSidebar(false);
-    setConnectOpen(true);
-  }
-
   /** Step to a different window of empty-state prompts. */
   function shufflePresets() {
     haptic("select");
@@ -935,23 +752,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     } catch {
       // Storage blocked: the current view is still shuffled.
     }
-  }
-
-  async function disconnectGarmin() {
-    haptic("warn");
-    try {
-      await fetch("/api/garmin/disconnect", { method: "POST" });
-    } catch {
-      // Cookie clearing is best-effort; local state still resets.
-    }
-    setGarminTools([]);
-    setToolsError(null);
-    setSessionExpired(false);
-    setStatus((previous) =>
-      previous ? { ...previous, connected: false, available: 0 } : previous,
-    );
-    posthog.capture("garmin_disconnected");
-    toast("Garmin disconnected", { description: "Your token cookie has been cleared." });
   }
 
   /** Save, edit or forget a memory the model asked for. Stays in the browser. */
@@ -1055,31 +855,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     toast("Signed out of Puter", { description: "Chats stay saved in this browser." });
   }
 
-  async function requestTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    const response = await fetch("/api/garmin/call", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, arguments: args }),
-    });
-    const payload = (await response.json().catch(() => ({}))) as Partial<ToolResult> & {
-      error?: string;
-    };
-    if (response.status === 401) {
-      setStatus((previous) => (previous ? { ...previous, connected: false } : previous));
-      setGarminTools([]);
-      setSessionExpired(true);
-      throw new Error(payload.error ?? "Garmin session expired. Reconnect to continue.");
-    }
-    if (!response.ok) {
-      throw new Error(payload.error ?? `Garmin tool "${name}" failed.`);
-    }
-    return {
-      ok: payload.ok ?? true,
-      isError: payload.isError ?? false,
-      text: payload.text ?? "No data returned.",
-    };
-  }
-
   /** Stream one assistant turn into an existing (empty) assistant message. */
   async function runTurn(args: {
     chatId: string;
@@ -1127,41 +902,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     abortRef.current = controller;
     setBusy(true);
 
-    // Providers cap how many schemas a request may carry, so the core readings
-    // travel every turn and the long tail is pulled in through find_garmin_tools.
-    let available = connected ? garminTools : [];
-    if (connected && available.length === 0) available = await refreshTools();
-    const loaded = coreTools(available);
-    const baseSpecs = toolSpecs(loaded);
-    const loadedNames = new Set(loaded.map((tool) => tool.name));
-    const extraTools: GarminTool[] = [];
-    const canDiscover = available.length > loaded.length;
-
-    /** Load the schemas the model asked for, within the provider's limit. */
-    const discover = (input: Record<string, unknown>): ToolResult => {
-      const query = typeof input["query"] === "string" ? input["query"] : "";
-      const reserved =
-        memoryTools.length + webTools.length + 2 + baseSpecs.length + extraTools.length;
-      const room = Math.max(0, TOOL_CAP - reserved);
-      if (room === 0) {
-        return {
-          ok: true,
-          isError: false,
-          text: "The tool budget for this turn is full. Use the tools already loaded, or ask again next turn.",
-        };
-      }
-      const matched = matchTools(
-        query,
-        available.filter((tool) => !loadedNames.has(tool.name)),
-        room,
-      );
-      for (const tool of matched) {
-        loadedNames.add(tool.name);
-        extraTools.push(tool);
-      }
-      return { ok: true, isError: false, text: matchesText(matched, query) };
-    };
-
     // Only the prompt being answered carries its image: past pixels stay in the
     // transcript but stop costing tokens on later turns.
     const withImage = !!prior.at(-1)?.image;
@@ -1169,13 +909,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const history: AgentMessage[] = [
       {
         role: "system",
-        content: systemPrompt(
-          status,
-          available.length,
-          resolveTone(tone, modes).prompt,
-          withImage,
-          memoriesRef.current,
-        ),
+        content: systemPrompt(resolveTone(tone, modes).prompt, withImage, memoriesRef.current),
       },
       ...prior.map((message, index) =>
         imageAwareMessage(message, withImage && index === lastIndex),
@@ -1196,7 +930,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       input: Record<string, unknown>,
     ): Promise<ToolResult> => {
       if (isMemoryTool(name)) return handleMemoryTool(name, input);
-      if (isDiscoveryTool(name)) return discover(input);
       if (isAskTool(name)) {
         const questions = parseQuestions(input);
         if (questions.length === 0) {
@@ -1214,7 +947,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           text: "The questions are on screen. Stop here: the answers arrive as the user's next message.",
         };
       }
-      if (!isWebTool(name)) return requestTool(name, input);
+      if (!isWebTool(name)) {
+        return { ok: false, isError: true, text: `Unknown tool "${name}".` };
+      }
       const now = Date.now();
       const blocked = webLimitReason(webCalls, webWindowRef.current, now);
       if (blocked) return { ok: false, isError: true, text: blocked };
@@ -1236,15 +971,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           status: "active",
         });
 
-        // Memory and web tools are always available; Garmin ones while connected.
-        const tools = [
-          ...memoryTools,
-          ...webTools,
-          askSpec,
-          ...(canDiscover ? [discoverySpec] : []),
-          ...baseSpecs,
-          ...toolSpecs(extraTools),
-        ];
+        const tools = [...memoryTools, ...webTools, askSpec];
 
         const handleEvent = (event: TurnEvent) => {
           if (event.type === "reasoning") {
@@ -1288,14 +1015,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             ? describeMemoryTool(event.call.name, event.call.input)
             : isWebTool(event.call.name)
               ? describeWebTool(event.call.name, event.call.input)
-              : isDiscoveryTool(event.call.name)
-                ? {
-                    label: "Looking up Garmin tools",
-                    detail: String(event.call.input["query"] ?? "").slice(0, 60),
-                  }
-                : isAskTool(event.call.name)
-                  ? { label: "Asking you a question" }
-                  : describeTool(event.call.name, event.call.input);
+              : isAskTool(event.call.name)
+                ? { label: "Asking you a question" }
+                : describeTool(event.call.name);
           addStep({
             id: `tool-${event.call.id}`,
             kind: "tool",
@@ -1368,7 +1090,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           const startedAt = performance.now();
           try {
             const local = isMemoryTool(call.name);
-            const discovery = isDiscoveryTool(call.name);
             const result = await runToolCall(call.name, call.input);
             captureAiToolSpan(ai, {
               parentId: turn.aiSpanId,
@@ -1385,13 +1106,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 ? result.ok
                   ? "saved in this browser"
                   : "memory not changed"
-                : discovery
-                  ? extraTools.length > 0
-                    ? `${extraTools.length} Garmin tools now loaded`
-                    : "no matching tool"
-                  : isWebTool(call.name) && !result.ok
-                    ? "web research paused"
-                    : `${formatBytes(result.text)} · ${result.ok ? "loaded" : "tool reported an error"}`,
+                : isWebTool(call.name) && !result.ok
+                  ? "web research paused"
+                  : `${formatBytes(result.text)} · ${result.ok ? "loaded" : "tool reported an error"}`,
             });
           } catch (caught) {
             captureAiToolSpan(ai, {
@@ -1519,8 +1236,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       Notification.permission === "granted"
     ) {
       try {
-        const notification = new Notification("Garmin Chat reply ready", {
-          body: "Your training chat reply is ready. Open Garmin Chat to view it.",
+        const notification = new Notification("Chat Studio reply ready", {
+          body: "Your reply is ready. Open Chat Studio to view it.",
           tag: `reply-${chatId}`,
         });
         notification.onclick = () => {
@@ -1590,7 +1307,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       conversation_state: activeChat ? "existing" : "new",
       model,
       tone,
-      garmin_connected: connected,
     });
 
     const assistantId = uid();
@@ -1635,7 +1351,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (reply.trim()) {
       posthog.capture("chat_response_completed", {
         has_image: Boolean(attached),
-        garmin_connected: connected,
       });
     }
 
@@ -1788,8 +1503,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         abortRef.current?.abort();
       }}
       busy={busy}
-      connected={connected}
-      tools={toolsAvailable}
       tone={tone}
       onToneChange={(next) => {
         haptic("select");
@@ -1799,10 +1512,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       image={image}
       onPickImage={(file) => void pickImage(file)}
       onRemoveImage={() => setImage(null)}
-      placeholder={connected ? "Ask about your training" : "Ask anything"}
+      placeholder="Ask anything"
       onNewChat={newChat}
       onOpenSettings={() => setSettingsOpen(true)}
-      onConnect={() => setConnectOpen(true)}
       textareaRef={textareaRef}
       dropUp={!!activeChat}
     />
@@ -1815,33 +1527,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       <OnboardingDialog
         open={welcomeOpen}
         onOpenChange={(next) => (next ? setWelcomeOpen(true) : closeWelcome())}
-        connected={connected}
-        configured={status?.configured ?? true}
-        tools={toolsAvailable}
-        onConnect={() => {
-          closeWelcome();
-          setConnectOpen(true);
-        }}
-      />
-
-      <ConnectDialog
-        open={connectOpen}
-        onOpenChange={setConnectOpen}
-        configured={status?.configured ?? true}
-        onMcp={() => {
-          setConnectOpen(false);
-          connectGarmin();
-        }}
-        onConnected={() => {
-          setConnectOpen(false);
-          setSessionExpired(false);
-          haptic("done");
-          toast.success("Garmin connected with your key", {
-            description:
-              "Read-only access to your Garmin data. Create a new key when this one expires.",
-          });
-          void refreshStatus();
-        }}
       />
 
       <SettingsDialog
@@ -1854,14 +1539,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         onToneChange={(next) => {
           chooseTone(next);
         }}
-        connected={connected}
-        configured={status?.configured ?? true}
-        tools={toolsAvailable}
-        onConnect={() => {
-          setSettingsOpen(false);
-          setConnectOpen(true);
-        }}
-        onDisconnect={() => void disconnectGarmin()}
         haptics={haptics}
         onHapticsChange={chooseHaptics}
         notificationsEnabled={notificationsEnabled}
@@ -1896,7 +1573,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         open={searchOpen}
         onOpenChange={setSearchOpen}
         chats={chats}
-        blogs={BLOG_POSTS}
         onSelect={(id) => focusChat(id)}
       />
 
@@ -1986,38 +1662,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           </button>
         </div>
 
-        <div className="px-2 pb-2">
-          <p className="px-2 pb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/80">
-            Apps
-          </p>
-          {[
-            { href: "/dashboard", label: "Dashboard", Icon: Activity },
-            { href: "/calendar", label: "Workout calendar", Icon: CalendarDays },
-          ].map(({ href, label, Icon }) => (
-            <a
-              key={href}
-              href={href}
-              onClick={() => setMobileSidebar(false)}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[13px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-            >
-              <Icon className="size-4 text-muted-foreground" />
-              {label}
-            </a>
-          ))}
-          <button
-            type="button"
-            disabled
-            aria-label="Morning report — not built yet"
-            title="Morning report — not built yet"
-            className="flex w-full cursor-not-allowed items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-muted-foreground/60"
-          >
-            <Sunrise className="size-4" />
-            Morning report
-            <span className="ml-auto text-[10px]">Not built yet</span>
-          </button>
-          <p className="px-2 py-1 text-[12px] text-muted-foreground/70">More coming soon</p>
-        </div>
-
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {chats.length === 0 ? (
             <p className="px-3 py-6 text-[13px] leading-relaxed text-muted-foreground">
@@ -2075,21 +1719,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         </div>
 
         <div className="border-t border-sidebar-border/80 p-2">
-          {connected && (
-            <div className="group flex items-center gap-2 rounded-lg px-2 py-1.5">
-              <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-              <span className="min-w-0 flex-1 truncate text-[12.5px]">Garmin connected</span>
-              <span className="shrink-0 text-[11px] text-muted-foreground">{toolsAvailable}</span>
-              <button
-                onClick={() => void disconnectGarmin()}
-                aria-label="Disconnect Garmin"
-                className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
-              >
-                <Unplug className="size-3.5" />
-              </button>
-            </div>
-          )}
-
           <div className="mt-1 flex gap-0.5 overflow-x-auto border-t border-sidebar-border/60 pt-1 [scrollbar-width:none] md:block md:space-y-0.5">
             <button
               onClick={() => {
@@ -2120,14 +1749,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               <CircleHelp className="size-3.5" />
               How it works
             </button>
-            <a
-              href="/blog"
-              onClick={() => setMobileSidebar(false)}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 md:w-full md:gap-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <BookOpen className="size-3.5" />
-              Blog
-            </a>
             <a
               href="https://fundrazr.com/62nDBa"
               target="_blank"
@@ -2199,17 +1820,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           </label>
 
           <div className="ml-auto flex items-center gap-1">
-            {connected ? (
-              <span className="hidden items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11.5px] text-muted-foreground sm:inline-flex">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Connected
-              </span>
-            ) : (
-              <GlowButton onClick={openConnect} size="sm" className="hidden sm:inline-flex">
-                <Plug className="size-3.5" />
-                Connect Garmin
-              </GlowButton>
-            )}
             <button
               onClick={newChat}
               aria-label="New chat"
@@ -2219,35 +1829,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             </button>
           </div>
         </header>
-
-        {sessionExpired && (
-          <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pt-2 sm:px-4">
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-[12.5px] leading-relaxed text-amber-800 dark:text-amber-200"
-            >
-              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-              <span className="min-w-0 flex-1">
-                Your Garmin session expired, so new readings are paused. Everything already in this
-                chat is still here.
-              </span>
-              <button
-                type="button"
-                onClick={openConnect}
-                className="shrink-0 rounded-lg bg-amber-500/15 px-2 py-1 text-[11.5px] font-medium text-amber-900 transition-colors hover:bg-amber-500/25 dark:text-amber-100"
-              >
-                Reconnect
-              </button>
-              <button
-                type="button"
-                onClick={() => setSessionExpired(false)}
-                className="shrink-0 text-[11.5px] underline underline-offset-2 opacity-80 hover:opacity-100"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
 
         {!activeChat ? (
           <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
@@ -2265,12 +1846,10 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             </button>
 
             <h1 className="text-center text-[26px] font-medium tracking-tight sm:text-[30px]">
-              Ask me about your training
+              What can I help with?
             </h1>
             <p className="mt-2 max-w-md text-center text-[13.5px] leading-relaxed text-muted-foreground">
-              {connected
-                ? `${toolsAvailable} Garmin tools are live. Sleep, recovery, load, workouts and the rest of your account — read as we go. Attach a screenshot with +.`
-                : "Connect Garmin to read your sleep, recovery and workouts inside the chat — or attach a screenshot with +."}
+              Research the web, draft and explain, make charts, or attach an image with +.
             </p>
 
             <div className="mt-6 w-full max-w-3xl">{composer}</div>
@@ -2308,7 +1887,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             </div>
 
             <p className="mt-5 text-center text-[11.5px] text-muted-foreground/80">
-              AI can make mistakes. Not medical advice.
+              AI can make mistakes. Check important info.
             </p>
 
             {error && (
@@ -2322,10 +1901,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   Dismiss
                 </button>
               </div>
-            )}
-
-            {toolsError && !error && (
-              <p className="mt-3 text-center text-[11.5px] text-muted-foreground">{toolsError}</p>
             )}
           </div>
         ) : (

@@ -2,8 +2,8 @@
  * In-chat questionnaires.
  *
  * The assistant can ask up to three short questions when the answer really
- * branches on something only the athlete knows: the goal race, which days they
- * can train, an injury, the equipment they actually own. Each question can be
+ * branches on something only the user knows: their goal, their constraints, what they
+ * prefer. Each question can be
  * tap-only (choice / multi) so answering takes one click, or free text.
  *
  * The answers come back as the user's next message; the model never has to
@@ -35,7 +35,7 @@ export const askSpec: ToolSpec = {
   function: {
     name: ASK_TOOL,
     description:
-      "Ask the athlete one to three short questions in the chat, with tappable options. Use it only when the answer genuinely changes what you recommend and no Garmin tool can supply it (goal race and date, available training days, an injury, equipment). The answers arrive as their next message.",
+      "Ask the user one to three short questions in the chat, with tappable options. Use it only when the answer genuinely changes what you recommend and only the user can supply it (their goal, constraints, preferences, context). The answers arrive as their next message.",
     parameters: {
       type: "object",
       properties: {

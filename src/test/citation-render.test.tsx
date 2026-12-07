@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { ChatApp } from "@/components/chat/ChatApp";
 
-const CHATS = "garmin-chat:threads:v2";
+const CHATS = "chat-studio:threads:v2";
 
 function seedAnswer(answer: string) {
-  localStorage.setItem("garmin-chat:onboarded:v1", "1");
+  localStorage.setItem("chat-studio:onboarded:v1", "1");
   localStorage.setItem(
     CHATS,
     JSON.stringify([

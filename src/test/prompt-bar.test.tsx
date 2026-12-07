@@ -49,22 +49,22 @@ describe("PromptBar", () => {
     vi.useFakeTimers();
     render(<Harness onSubmit={vi.fn()} />);
 
-    expect(screen.getByText("Ask about your training")).toBeInTheDocument();
+    expect(screen.getByText("Ask anything")).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(4700);
     });
-    expect(screen.getByText("Ask anything")).toBeInTheDocument();
+    expect(screen.getByText("Research a topic with sources")).toBeInTheDocument();
   });
 
   it("submits typed text with Enter", () => {
     const onSubmit = vi.fn();
     render(<Harness onSubmit={onSubmit} />);
 
-    const textarea = screen.getByLabelText("Ask about your training");
-    fireEvent.change(textarea, { target: { value: "How is my load?" } });
+    const textarea = screen.getByLabelText("Ask anything");
+    fireEvent.change(textarea, { target: { value: "What is a black hole?" } });
     fireEvent.keyDown(textarea, { key: "Enter" });
 
-    expect(onSubmit).toHaveBeenCalledWith("How is my load?");
+    expect(onSubmit).toHaveBeenCalledWith("What is a black hole?");
   });
 
   it("drops menus upward when the composer sits at the bottom", () => {
@@ -98,7 +98,7 @@ describe("PromptBar", () => {
     expect(screen.getByRole("option", { name: "Upload image" })).toBeInTheDocument();
 
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const file = new File(["pixels"], "watch.png", { type: "image/png" });
+    const file = new File(["pixels"], "photo.png", { type: "image/png" });
     fireEvent.change(input, { target: { files: [file] } });
     expect(onPickImage).toHaveBeenCalledWith(file);
 
@@ -126,7 +126,7 @@ describe("PromptBar", () => {
   it("keeps the tone pill and drops the old view controls", () => {
     render(<Harness onSubmit={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Coach/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Balanced/ }));
     fireEvent.click(screen.getByRole("option", { name: "Analyst" }));
     expect(screen.getByTestId("tone").textContent).toBe("analyst");
 

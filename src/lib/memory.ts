@@ -16,7 +16,7 @@ export type Memory = {
   updated: number;
 };
 
-const KEY = "garmin-chat:memory:v1";
+const KEY = "chat-studio:memory:v1";
 export const MEMORY_LIMIT = 40;
 const MAX_TEXT = 240;
 
@@ -106,14 +106,14 @@ export const memoryTools: ToolSpec[] = [
     function: {
       name: "memory_save",
       description:
-        "Save a durable fact about the user for future chats: goals, injuries, schedule, preferences, PRs, equipment. Not for one-off details or anything from a single workout.",
+        "Save a durable fact about the user for future chats: goals, projects, schedule, preferences, background. Not for one-off details from a single conversation.",
       parameters: {
         type: "object",
         properties: {
           text: {
             type: "string",
             description:
-              "One short sentence, written as a fact, e.g. 'Trains early mornings, races a half in March'.",
+              "One short sentence, written as a fact, e.g. 'Works as a nurse, prefers short answers'.",
           },
         },
         required: ["text"],
@@ -159,7 +159,7 @@ export function isMemoryTool(name: string): boolean {
   return MEMORY_TOOL_NAMES.has(name);
 }
 
-/** A readable label for the trace list, mirroring describeTool for Garmin tools. */
+/** A readable label for the activity trace. */
 export function describeMemoryTool(
   name: string,
   input: Record<string, unknown>,

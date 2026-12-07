@@ -153,7 +153,7 @@ export function chartBounds(values: number[], zeroBased: boolean): [number, numb
     return [min - bump, max + bump];
   }
   const pad = (max - min) * 0.15;
-  // Metrics like HRV or sleep score cannot be negative, so do not draw there.
+  // Metrics like scores or counts cannot be negative, so do not draw there.
   return [min >= 0 ? Math.max(0, min - pad) : min - pad, max + pad];
 }
 

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The connect action: an ink pill sitting on a blurred rainbow glow, so the one
- * button that opens Garmin reads as the primary action in a muted sidebar.
+ * primary button reads as the primary action in a muted sidebar.
  */
 export function GlowButton({
   children,

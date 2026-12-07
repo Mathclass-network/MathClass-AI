@@ -1,6 +1,6 @@
 /**
- * Answer modes the user writes themselves — a personal coach, a race-day
- * briefing, a physio voice, a plain-English explainer.
+ * Answer modes the user writes themselves — a writing editor, a study
+ * buddy, a code reviewer, a plain-English explainer.
  *
  * They behave exactly like the built-in tones: a named prompt fragment that is
  * injected into the system prompt, picked from the composer, saved in this
@@ -18,7 +18,7 @@ export type CustomMode = {
   created: number;
 };
 
-const KEY = "garmin-chat:modes:v1";
+const KEY = "chat-studio:modes:v1";
 export const MODE_LIMIT = 10;
 const NAME_MAX = 24;
 const INSTRUCTION_MAX = 280;

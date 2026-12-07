@@ -43,7 +43,7 @@ export type Chat = {
   updated: number;
 };
 
-const KEY = "garmin-chat:threads:v2";
+const KEY = "chat-studio:threads:v2";
 const MAX_CHATS = 40;
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

@@ -1,18 +1,5 @@
 import { useState, type ReactNode } from "react";
-import {
-  Bell,
-  Check,
-  Cloud,
-  Loader2,
-  Plug,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-  Unplug,
-  Vibrate,
-  X,
-} from "lucide-react";
+import { Bell, Check, Cloud, Loader2, Sparkles, Trash2, Vibrate, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -27,7 +14,7 @@ import { cn } from "@/lib/utils";
 const TONE_HINTS: Record<BuiltInToneId, string> = {
   coach: "Direct, warm, matches the answer to the question",
   analyst: "Numbers and deltas, minimal prose",
-  explain: "Defines every metric it mentions",
+  explain: "Defines every term it mentions",
   straight: "Blunt, no praise, no hedging",
 };
 
@@ -39,11 +26,6 @@ export function SettingsDialog({
   onModelChange,
   tone,
   onToneChange,
-  connected,
-  configured,
-  tools,
-  onConnect,
-  onDisconnect,
   haptics,
   onHapticsChange,
   notificationsEnabled,
@@ -70,11 +52,6 @@ export function SettingsDialog({
   onModelChange: (id: string) => void;
   tone: ToneId;
   onToneChange: (tone: ToneId) => void;
-  connected: boolean;
-  configured: boolean;
-  tools: number;
-  onConnect: () => void;
-  onDisconnect: () => void;
   haptics: boolean;
   onHapticsChange: (value: boolean) => void;
   notificationsEnabled: boolean;
@@ -280,7 +257,7 @@ export function SettingsDialog({
                   rows={3}
                   aria-label="How the mode should answer"
                   onChange={(event) => setModeInstruction(event.target.value)}
-                  placeholder="How it should answer — e.g. You are my marathon coach. Keep every reply under 120 words, always end with tomorrow's session, and never sugar-coat a missed workout."
+                  placeholder="How it should answer — e.g. You are my writing editor. Keep every reply under 120 words, suggest one concrete edit, and never sugar-coat weak sentences."
                   className="w-full resize-none rounded-lg border border-border bg-background px-2.5 py-1.5 text-[12.5px] leading-relaxed outline-none transition-colors focus:border-foreground/30"
                 />
                 <div className="flex items-center gap-2">
@@ -298,62 +275,6 @@ export function SettingsDialog({
                   </button>
                 </div>
               </form>
-            </div>
-          </Section>
-
-          <Section title="Garmin" hint="Read-only access to your own Garmin data.">
-            <div className="rounded-xl border border-border bg-card/60 p-3">
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    connected ? "bg-emerald-500" : "bg-muted-foreground/40",
-                  )}
-                />
-                <span className="min-w-0 flex-1 truncate text-[13px]">
-                  {connected ? "Connected" : "Not connected"}
-                </span>
-                {connected && (
-                  <span className="shrink-0 text-[11.5px] text-muted-foreground">
-                    {tools} tools
-                  </span>
-                )}
-                {connected ? (
-                  <button
-                    type="button"
-                    onClick={onDisconnect}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    <Unplug className="size-3" />
-                    Disconnect
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onConnect}
-                    className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                  >
-                    <Plug className="size-3" />
-                    Connect
-                  </button>
-                )}
-              </div>
-              {connected ? (
-                <p className="mt-2 inline-flex items-center gap-1 text-[11.5px] text-muted-foreground">
-                  <ShieldCheck className="size-3 text-emerald-600" />
-                  The token stays in an httpOnly cookie on the server.
-                </p>
-              ) : !configured ? (
-                <p className="mt-2 flex items-start gap-1.5 text-[11.5px] text-destructive">
-                  <TriangleAlert className="mt-0.5 size-3 shrink-0" />
-                  This deployment is missing SESSION_SECRET, so connecting is disabled.
-                </p>
-              ) : (
-                <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
-                  Connect through the MissingMCP gateway, or paste your own Garmin personal API key.
-                  Your Garmin password is never stored.
-                </p>
-              )}
             </div>
           </Section>
 
@@ -442,7 +363,7 @@ export function SettingsDialog({
                     ? "This browser does not support notifications."
                     : notificationPermission === "denied"
                       ? "Notifications are blocked by your browser. Change site permissions in browser settings to enable them."
-                      : "Ask permission, then show an alert when a reply finishes while this tab is in the background. The app cannot send alerts after it is closed or provide scheduled Garmin updates."}
+                      : "Ask permission, then show an alert when a reply finishes while this tab is in the background. The app cannot send alerts after it is closed or send scheduled updates."}
                 </p>
               </div>
               <Switch

@@ -2,10 +2,10 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Brain,
-  CalendarCheck,
+  Globe,
   ChartLine,
   Check,
-  HeartPulse,
+  MessageCircle,
   Image as ImageIcon,
   Infinity as InfinityIcon,
   Sparkles,
@@ -19,13 +19,13 @@ import { PricingInteraction } from "@/components/ui/pricing-interaction";
 export const Route = createFileRoute("/upgrade")({
   head: () => ({
     meta: [
-      { title: "Upgrade · Garmin Chat" },
+      { title: "Upgrade · Chat Studio" },
       {
         name: "description",
         content:
-          "Free and Starter plans for Garmin Chat — frontier models, image analysis and memory.",
+          "Free and Starter plans for Chat Studio — frontier models, image analysis and memory.",
       },
-      { property: "og:title", content: "Upgrade · Garmin Chat" },
+      { property: "og:title", content: "Upgrade · Chat Studio" },
     ],
   }),
   component: UpgradeScreen,
@@ -45,17 +45,17 @@ const STARTER_BENEFITS = [
   {
     icon: Brain,
     title: "Longer memory",
-    body: "Goals, injuries and preferences carried across every thread.",
+    body: "Goals, context and preferences carried across every thread.",
   },
   {
     icon: ChartLine,
     title: "Charts and deep trends",
-    body: "Multi-series comparisons, zone breakdowns and load charts.",
+    body: "Multi-series comparisons, breakdowns and trend charts.",
   },
   {
-    icon: CalendarCheck,
-    title: "Plans that get scheduled",
-    body: "Workouts written and pushed to your Garmin calendar.",
+    icon: Globe,
+    title: "More web research",
+    body: "A bigger lookup budget for searches and page reads.",
   },
   {
     icon: Zap,
@@ -80,8 +80,8 @@ function UpgradeScreen() {
           Back to chat
         </Link>
         <span className="ml-auto inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-          <HeartPulse className="size-4 text-brand" />
-          Garmin Chat
+          <MessageCircle className="size-4 text-brand" />
+          Chat Studio
         </span>
       </header>
 
@@ -91,11 +91,11 @@ function UpgradeScreen() {
             Plans
           </p>
           <h1 className="mt-2 text-[30px] font-semibold tracking-tight sm:text-[36px]">
-            Upgrade your training
+            Upgrade your chats
           </h1>
           <p className="mx-auto mt-2.5 max-w-md text-[14px] leading-relaxed text-muted-foreground">
-            Free covers the daily check-in. Starter keeps the whole season in view — frontier
-            models, image uploads and memory that carries between chats.
+            Free covers everyday questions. Starter adds frontier models, image uploads and memory
+            that carries between chats.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ function UpgradeScreen() {
               <Check className="size-3.5" /> Cancel anytime
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Check className="size-3.5" /> Your Garmin data is still read on demand
+              <Check className="size-3.5" /> Chats stay in your browser
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ImageIcon className="size-3.5" /> Images included

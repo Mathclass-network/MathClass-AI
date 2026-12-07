@@ -37,9 +37,9 @@ import type { ChartSpec } from "@/lib/chart";
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("garmin-chat:onboarded:v1", "1");
+  localStorage.setItem("chat-studio:onboarded:v1", "1");
   localStorage.setItem(
-    "garmin-chat:threads:v2",
+    "chat-studio:threads:v2",
     JSON.stringify([
       {
         id: "chart-chat",

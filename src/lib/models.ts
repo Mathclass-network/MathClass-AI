@@ -72,9 +72,9 @@ export type Tone = {
 export const TONES: Tone[] = [
   {
     id: "coach",
-    label: "Coach",
+    label: "Balanced",
     prompt:
-      "Tone: a sharp endurance coach. Warm, direct, zero filler. Answer the question in the shape it needs — a fast verdict for a check-in, the full plan for a plan — and give a single next action only when the user is deciding what to do.",
+      "Tone: a sharp, friendly assistant. Warm, direct, zero filler. Answer the question in the shape it needs — a fast answer for a quick question, the full plan for a plan — and give a single next action only when the user is deciding what to do.",
   },
   {
     id: "analyst",
@@ -86,7 +86,7 @@ export const TONES: Tone[] = [
     id: "explain",
     label: "Explain",
     prompt:
-      "Tone: a patient teacher. Define any metric you mention, explain the mechanism in one sentence, then the action. Assume the reader is new to training data.",
+      "Tone: a patient teacher. Define any term you mention, explain the idea in one sentence, then what it means in practice. Assume the reader is new to the topic.",
   },
   {
     id: "straight",

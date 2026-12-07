@@ -5,9 +5,9 @@ import { ChatApp } from "@/components/chat/ChatApp";
 
 describe("chat permalinks", () => {
   it("points the address bar at the open chat", async () => {
-    localStorage.setItem("garmin-chat:onboarded:v1", "1");
+    localStorage.setItem("chat-studio:onboarded:v1", "1");
     localStorage.setItem(
-      "garmin-chat:threads:v2",
+      "chat-studio:threads:v2",
       JSON.stringify([
         {
           id: "a1b2c3d4",

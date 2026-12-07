@@ -1,7 +1,7 @@
 {
-  "name": "Garmin Chat",
-  "short_name": "Garmin Chat",
-  "description": "Chat with your Garmin sleep, recovery and training data, with every lookup shown.",
+  "name": "Chat Studio",
+  "short_name": "Chat Studio",
+  "description": "An AI chat agent that researches, writes and explains, with every step shown.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

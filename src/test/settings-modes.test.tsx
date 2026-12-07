@@ -22,11 +22,6 @@ function renderSettings(overrides: Overrides = {}) {
       onModelChange={vi.fn()}
       tone="coach"
       onToneChange={overrides.onToneChange ?? vi.fn()}
-      connected={false}
-      configured
-      tools={0}
-      onConnect={vi.fn()}
-      onDisconnect={vi.fn()}
       haptics
       onHapticsChange={vi.fn()}
       notificationsEnabled={false}
@@ -58,7 +53,7 @@ describe("custom modes in settings", () => {
 
     expect(onNotificationsChange).toHaveBeenCalledWith(true);
     expect(
-      screen.getByText(/cannot send alerts after it is closed or provide scheduled Garmin updates/),
+      screen.getByText(/cannot send alerts after it is closed or send scheduled updates/),
     ).toBeInTheDocument();
   });
 

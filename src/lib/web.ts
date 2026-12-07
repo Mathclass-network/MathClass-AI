@@ -7,7 +7,7 @@
  */
 
 import type { ToolSpec } from "@/lib/puter";
-import type { ToolResult } from "@/lib/garmin";
+import type { ToolResult } from "@/lib/tools";
 
 export type WebSource = {
   title: string;
@@ -41,7 +41,7 @@ export const webTools: ToolSpec[] = [
     function: {
       name: "web_search",
       description:
-        "Search the open web for current or external information: research findings, training science, product specs, race results, news. Returns ranked pages with titles, URLs, publication dates and the most relevant excerpts. Follow up with web_read before relying on a page.",
+        "Search the open web for current or external information: research findings, documentation, product specs, prices, news. Returns ranked pages with titles, URLs, publication dates and the most relevant excerpts. Follow up with web_read before relying on a page.",
       parameters: {
         type: "object",
         properties: {
@@ -121,7 +121,7 @@ export function isWebTool(name: string): boolean {
   return WEB_TOOL_NAMES.has(name);
 }
 
-/** Trace labels, mirroring describeTool for Garmin tools. */
+/** Trace labels for the activity trace. */
 export function describeWebTool(
   name: string,
   input: Record<string, unknown>,

@@ -10,11 +10,10 @@ import {
 import {
   ArrowUp,
   ChevronDown,
-  Dumbbell,
+  MessageCircle,
   ImagePlus,
   Lightbulb,
   Mic,
-  Plug,
   Plus,
   Scale,
   Settings2,
@@ -38,8 +37,6 @@ export interface PromptBarProps {
   onSubmit: (value: string) => void;
   onStop: () => void;
   busy: boolean;
-  connected?: boolean;
-  tools?: number;
   tone: ToneId;
   onToneChange: (tone: ToneId) => void;
   /** User-written modes, appended to the built-in tones. */
@@ -52,13 +49,12 @@ export interface PromptBarProps {
   dropUp?: boolean;
   onNewChat?: () => void;
   onOpenSettings?: () => void;
-  onConnect?: () => void;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   className?: string;
 }
 
 const toneIcons: Record<ToneId, LucideIcon> = {
-  coach: Dumbbell,
+  coach: MessageCircle,
   analyst: Scale,
   explain: Lightbulb,
   straight: Zap,
@@ -67,11 +63,11 @@ const toneIcons: Record<ToneId, LucideIcon> = {
 /** Rotating hints under the caret: short, concrete, different shapes of ask. */
 const HINTS = [
   "Ask anything",
-  "Ask about your training",
-  "Why is my readiness low this week?",
-  "Chart my sleep against my load",
-  "Drop a screenshot from your watch",
-  "Plan my next training block",
+  "Research a topic with sources",
+  "Explain something simply",
+  "Chart some numbers for me",
+  "Drop in a screenshot",
+  "Help me plan my week",
 ];
 
 type SpeechResultList = {
@@ -109,19 +105,16 @@ export default function PromptBar({
   onSubmit,
   onStop,
   busy,
-  connected = false,
-  tools = 0,
   tone,
   onToneChange,
   modes = [],
   image = null,
   onPickImage,
   onRemoveImage,
-  placeholder = "Ask about your training",
+  placeholder = "Ask anything",
   dropUp = false,
   onNewChat,
   onOpenSettings,
-  onConnect,
   textareaRef,
   className,
 }: PromptBarProps) {
@@ -332,16 +325,6 @@ export default function PromptBar({
                       onNewChat?.();
                     }}
                   />
-                  {!connected && (
-                    <MenuItem
-                      icon={Plug}
-                      label="Connect Garmin"
-                      onClick={() => {
-                        setOpenPanel(null);
-                        onConnect?.();
-                      }}
-                    />
-                  )}
                   <MenuItem
                     icon={Settings2}
                     label="Settings"
@@ -365,14 +348,6 @@ export default function PromptBar({
                 if (file) onPickImage?.(file);
               }}
             />
-
-            {connected && (
-              <span className="ml-1 hidden items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground sm:inline-flex">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Garmin live
-                <span className="text-muted-foreground/70">· {tools} tools</span>
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1">

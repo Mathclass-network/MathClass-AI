@@ -12,7 +12,7 @@ const SLUG = /^[a-z0-9]{5,12}$/;
 
 const RESERVED = new Set(["www", "app", "api", "blog", "admin", "mail", "static"]);
 
-/** Set VITE_CHAT_DOMAIN (e.g. `garmin.chat`) to hand each chat its own subdomain. */
+/** Set VITE_CHAT_DOMAIN (e.g. `chat.example.com`) to hand each chat its own subdomain. */
 export function chatBaseDomain(): string {
   const configured = import.meta.env["VITE_CHAT_DOMAIN"] as string | undefined;
   return (configured ?? "")

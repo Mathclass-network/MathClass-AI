@@ -1,13 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  Plug,
-  ShieldCheck,
-  Sparkles,
-  TriangleAlert,
-  Waypoints,
-} from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -15,13 +7,13 @@ import { cn } from "@/lib/utils";
 type Slide = {
   title: string;
   body: string;
-  art: "ring" | "steps" | "chart" | "plug";
+  art: "ring" | "steps" | "chart";
 };
 
 const SLIDES: Slide[] = [
   {
-    title: "Welcome to Garmin Chat",
-    body: "Ask about sleep, recovery, load and workouts. Every answer is read from your own Garmin account, never invented.",
+    title: "Welcome to Chat Studio",
+    body: "An AI agent that researches, writes, explains and plans with you. Ask anything to get started.",
     art: "ring",
   },
   {
@@ -31,30 +23,17 @@ const SLIDES: Slide[] = [
   },
   {
     title: "Charts, plans and memory",
-    body: "Trends turn into charts, plans turn into scheduled workouts, and the details you share are remembered for the next chat.",
+    body: "Numbers turn into charts, sources are cited inline, and the details you share are remembered for the next chat.",
     art: "chart",
-  },
-  {
-    title: "Connect when you're ready",
-    body: "Sign in once through the MissingMCP gateway, or paste a personal API key from Garmin's developer program. Your password is never stored and data is read on demand.",
-    art: "plug",
   },
 ];
 
 export function OnboardingDialog({
   open,
   onOpenChange,
-  connected,
-  configured,
-  tools,
-  onConnect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  connected: boolean;
-  configured: boolean;
-  tools: number;
-  onConnect: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const last = index === SLIDES.length - 1;
@@ -64,13 +43,7 @@ export function OnboardingDialog({
     if (open) setIndex(0);
   }, [open]);
 
-  const finish = () => {
-    if (!connected && last) {
-      onConnect();
-      return;
-    }
-    onOpenChange(false);
-  };
+  const finish = () => onOpenChange(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -97,7 +70,7 @@ export function OnboardingDialog({
 
           {slide.art === "steps" && (
             <div className="w-[62%] space-y-2 text-[12.5px] text-white/80">
-              {["Read your question", "Pulled sleep and HRV", "Checked the trend"].map((label) => (
+              {["Read your question", "Searched the web", "Read two sources"].map((label) => (
                 <div key={label} className="flex items-center gap-2">
                   <Check className="size-3.5 shrink-0 text-white/50" strokeWidth={2.2} />
                   <span className="truncate">{label}</span>
@@ -123,17 +96,6 @@ export function OnboardingDialog({
               ))}
             </div>
           )}
-
-          {slide.art === "plug" && (
-            <div className="flex flex-col items-center gap-3">
-              <span className="grid size-16 place-items-center rounded-2xl bg-white/10 text-white ring-1 ring-white/20">
-                <Plug className="size-7" strokeWidth={1.9} />
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[12px] text-white/60">
-                <Waypoints className="size-3.5" /> MissingMCP gateway
-              </span>
-            </div>
-          )}
         </div>
 
         <div className="px-3 pb-2 pt-6">
@@ -149,20 +111,9 @@ export function OnboardingDialog({
 
           {last && (
             <div className="mt-3">
-              {connected ? (
-                <p className="inline-flex items-center gap-1.5 text-[12px] text-emerald-700">
-                  <ShieldCheck className="size-3.5" /> Connected · {tools || 0} tools
-                </p>
-              ) : !configured ? (
-                <p className="flex items-start gap-1.5 text-[12px] text-destructive">
-                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-                  This deployment is missing SESSION_SECRET, so connecting is disabled.
-                </p>
-              ) : (
-                <p className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <Sparkles className="size-3.5" /> The AI runs on a free Puter guest session.
-                </p>
-              )}
+              <p className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                <Sparkles className="size-3.5" /> The AI runs on a free Puter guest session.
+              </p>
             </div>
           )}
 
@@ -202,7 +153,7 @@ export function OnboardingDialog({
                 }}
                 className="inline-flex items-center gap-2 rounded-xl bg-foreground px-4 py-2.5 text-[15px] font-medium text-background transition-opacity hover:opacity-90 active:scale-[0.98]"
               >
-                {last ? (connected ? "Start chatting" : "Connect Garmin") : "Next"}
+                {last ? "Start chatting" : "Next"}
                 <ArrowRight className="size-4" strokeWidth={2.2} />
               </button>
             </div>

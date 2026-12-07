@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { jsonResponse } from "@/server/garmin.server";
+import { jsonResponse } from "@/server/http.server";
 import { logPostHog } from "@/server/posthog-logs.server";
 import { checkWebBudget } from "@/server/web-budget.server";
 import { searchWeb, webConfigured, webSetupHint } from "@/server/web.server";

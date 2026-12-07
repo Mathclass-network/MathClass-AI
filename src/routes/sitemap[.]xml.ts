@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BLOG_POSTS } from "@/lib/blog";
 import { requestBase } from "@/lib/seo";
 
 type SitemapEntry = {
@@ -41,13 +40,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const base = requestBase(request);
         const entries: SitemapEntry[] = [
           { loc: `${base}/`, changefreq: "weekly", priority: "1.0" },
-          { loc: `${base}/blog`, changefreq: "weekly", priority: "0.8" },
-          ...BLOG_POSTS.map((post) => ({
-            loc: `${base}/blog/${post.slug}`,
-            lastmod: post.date,
-            changefreq: "monthly",
-            priority: "0.7",
-          })),
+          { loc: `${base}/upgrade`, changefreq: "monthly", priority: "0.5" },
         ];
 
         return new Response(renderSitemap(entries), {

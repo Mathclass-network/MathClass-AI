@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { haptic } from "@/lib/haptics";
 
-const SHARE_TEXT = "Garmin Chat — ask your own Garmin data anything";
+const SHARE_TEXT = "Chat Studio — an AI agent that researches, writes and explains";
 
 export function ShareDialog({
   open,
@@ -47,7 +47,7 @@ export function ShareDialog({
 
   async function nativeShare() {
     try {
-      await navigator.share({ title: "Garmin Chat", text: SHARE_TEXT, url: link });
+      await navigator.share({ title: "Chat Studio", text: SHARE_TEXT, url: link });
     } catch {
       // Dismissing the share sheet is not an error.
     }
@@ -63,14 +63,14 @@ export function ShareDialog({
       >
         <div className="border-b border-border/70 bg-gradient-to-br from-brand-soft to-background px-5 py-4">
           <DialogTitle className="text-[16px] font-semibold tracking-tight">
-            Share Garmin Chat
+            Share Chat Studio
           </DialogTitle>
           <DialogDescription
             id="share-description"
             className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground"
           >
-            This chat has its own address. Anyone who opens it gets the app — your Garmin data never
-            travels with the link.
+            This chat has its own address. Anyone who opens it gets the app — your chat history
+            stays in your browser.
           </DialogDescription>
         </div>
 
@@ -96,7 +96,7 @@ export function ShareDialog({
 
           <div className="mt-3 grid grid-cols-3 gap-2">
             <a
-              href={`mailto:?subject=${encodeURIComponent("Garmin Chat")}&body=${encoded}`}
+              href={`mailto:?subject=${encodeURIComponent("Chat Studio")}&body=${encoded}`}
               className="flex flex-col items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-3 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Mail className="size-4" />

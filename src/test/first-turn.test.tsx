@@ -38,17 +38,11 @@ function installPuter(chat: (call: number) => unknown) {
 
 beforeEach(() => {
   localStorage.clear();
-  localStorage.setItem("garmin-chat:onboarded:v1", "1");
+  localStorage.setItem("chat-studio:onboarded:v1", "1");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/api/garmin/status")) {
-        return new Response(
-          JSON.stringify({ connected: false, configured: true, tools: 0, available: 0 }),
-          { headers: { "content-type": "application/json" } },
-        );
-      }
+      void input;
       return new Response("{}", { status: 404 });
     }),
   );
@@ -97,7 +91,7 @@ describe("the first message of a chat", () => {
     await ask("How did I sleep?");
 
     await waitFor(() => {
-      const stored = JSON.parse(localStorage.getItem("garmin-chat:threads:v2") ?? "[]") as {
+      const stored = JSON.parse(localStorage.getItem("chat-studio:threads:v2") ?? "[]") as {
         messages: { role: string; content: string }[];
       }[];
       const chat = stored[0];

@@ -3,7 +3,6 @@ import { Search } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { relativeTime, type Chat } from "@/lib/chat";
-import type { BlogPost } from "@/lib/blog";
 
 function snippet(text: string, query: string): string | null {
   const index = text.toLowerCase().indexOf(query);
@@ -14,40 +13,27 @@ function snippet(text: string, query: string): string | null {
 }
 
 const SITE_PAGES = [
-  { href: "/", title: "Chat", description: "Ask questions about your Garmin training data." },
-  {
-    href: "/dashboard",
-    title: "Dashboard",
-    description: "Review your training metrics and Garmin readings.",
-  },
-  {
-    href: "/calendar",
-    title: "Workout calendar",
-    description: "View your Garmin workout calendar.",
-  },
+  { href: "/", title: "Chat", description: "Start a new chat with the AI agent." },
   {
     href: "/upgrade",
     title: "Get unlimited access",
-    description: "Explore Garmin Chat plans and features.",
+    description: "Explore Chat Studio plans and features.",
   },
-  { href: "/blog", title: "Blog", description: "Read guides about Garmin metrics and training." },
 ];
 
 type SearchResult =
   | { type: "chat"; id: string; title: string; preview: string | null; updated: number; chat: Chat }
-  | { type: "page" | "blog"; id: string; title: string; preview: string; href: string };
+  | { type: "page"; id: string; title: string; preview: string; href: string };
 
 export function SearchDialog({
   open,
   onOpenChange,
   chats,
-  blogs = [],
   onSelect,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chats: Chat[];
-  blogs?: BlogPost[];
   onSelect: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -68,23 +54,6 @@ export function SearchDialog({
           title: page.title,
           preview: page.description,
           href: page.href,
-        },
-      ];
-    });
-    const blogResults = blogs.flatMap((post): SearchResult[] => {
-      const haystack =
-        `${post.title} ${post.description} ${post.keywords.join(" ")} ${post.body}`.toLowerCase();
-      if (needle && !haystack.includes(needle)) return [];
-      const match = needle
-        ? snippet(`${post.title} — ${post.description} ${post.body}`, needle)
-        : post.description;
-      return [
-        {
-          type: "blog",
-          id: `/blog/${post.slug}`,
-          title: post.title,
-          preview: match ?? post.description,
-          href: `/blog/${post.slug}`,
         },
       ];
     });
@@ -115,8 +84,8 @@ export function SearchDialog({
         },
       ];
     });
-    return [...chatResults.slice(0, needle ? 12 : 6), ...pageResults, ...blogResults];
-  }, [blogs, chats, query]);
+    return [...chatResults.slice(0, needle ? 12 : 6), ...pageResults];
+  }, [chats, query]);
 
   function select(chat: Chat) {
     onSelect(chat.id);
@@ -157,7 +126,7 @@ export function SearchDialog({
 
         <DialogTitle className="sr-only">Search this site</DialogTitle>
         <DialogDescription id="search-description" className="sr-only">
-          Search saved chats, app pages and training guides.
+          Search saved chats and app pages.
         </DialogDescription>
 
         <div className="max-h-[52vh] overflow-y-auto p-1.5">
@@ -199,9 +168,7 @@ export function SearchDialog({
                         <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
                           {result.title}
                         </span>
-                        <span className="shrink-0 text-[10.5px] text-muted-foreground">
-                          {result.type === "blog" ? "Guide" : "App"}
-                        </span>
+                        <span className="shrink-0 text-[10.5px] text-muted-foreground">App</span>
                       </span>
                       <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
                         {result.preview}
