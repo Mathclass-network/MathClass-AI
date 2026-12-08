@@ -1,7 +1,11 @@
 /**
  * Browser bridge to Puter.js (https://docs.puter.com/AI/chat/).
  * Uses Puter's temporary (guest) user so visitors never hit a sign-in form.
+ * Models carrying a `groq:` or `gemini:` prefix skip Puter and stream through
+ * /api/ai/chat instead, where the provider key lives.
  */
+
+import { providerForModel } from "@/lib/providers";
 
 export type ChatRole = "user" | "assistant" | "system";
 export type ChatMsg = { role: ChatRole; content: string };
@@ -234,6 +238,8 @@ export function captureAiGeneration(
     latencyMs: number;
     firstTokenMs?: number;
     tools?: ToolSpec[];
+    /** Analytics provider label; Puter when omitted. */
+    provider?: string;
     error?: unknown;
   },
 ): void {
@@ -243,7 +249,7 @@ export function captureAiGeneration(
     $ai_span_id: details.spanId,
     $ai_span_name: details.spanName,
     $ai_model: details.model,
-    $ai_provider: "puter",
+    $ai_provider: details.provider ?? "puter",
     $ai_input: details.input.map(aiMessage),
     ...(details.output ? { $ai_output_choices: [aiMessage(details.output)] } : {}),
     $ai_latency: details.latencyMs / 1000,
@@ -322,10 +328,7 @@ export async function nameChat(
   const spanId = createAiTraceId();
   const startedAt = performance.now();
   try {
-    const puter = await loadPuter();
-    await ensureGuest(puter);
-    const raw = await puter.ai.chat(input, { model, stream: false });
-    const title = cleanTitle(responseText(raw));
+    const title = cleanTitle(await completeText(input, model));
     captureAiGeneration(ai, {
       spanId,
       spanName: "chat_title",
@@ -426,10 +429,7 @@ export async function suggestFollowups(
   const spanId = createAiTraceId();
   const startedAt = performance.now();
   try {
-    const puter = await loadPuter();
-    await ensureGuest(puter);
-    const raw = await puter.ai.chat(input, { model, stream: false });
-    const followups = parseFollowups(responseText(raw));
+    const followups = parseFollowups(await completeText(input, model));
     captureAiGeneration(ai, {
       spanId,
       spanName: "chat_followups",
@@ -454,6 +454,178 @@ export async function suggestFollowups(
   }
 }
 
+async function postProvider(body: unknown, signal?: AbortSignal): Promise<Response> {
+  const response = await fetch("/api/ai/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => ({}))) as { error?: unknown };
+    const message =
+      typeof payload.error === "string" && payload.error
+        ? payload.error
+        : `The model request failed (${response.status}).`;
+    throw new Error(message);
+  }
+  return response;
+}
+
+/** One non-streamed answer, wherever the selected model lives. */
+async function completeText(messages: AgentMessage[], model: string): Promise<string> {
+  if (providerForModel(model)) {
+    const response = await postProvider({ model, messages, stream: false });
+    const payload = (await response.json().catch(() => ({}))) as { text?: unknown };
+    return typeof payload.text === "string" ? payload.text : "";
+  }
+  const puter = await loadPuter();
+  await ensureGuest(puter);
+  const raw = await puter.ai.chat(messages, { model, stream: false });
+  return responseText(raw);
+}
+
+type ProviderStreamEvent =
+  | { type: "text"; text: string }
+  | { type: "reasoning"; text: string }
+  | { type: "tool"; call: { id: string; name: string; input: Record<string, unknown> } }
+  | { type: "done" }
+  | { type: "error"; message?: string };
+
+/** One streamed round through the provider proxy (Groq or Google AI Studio). */
+async function runProviderRound(
+  messages: AgentMessage[],
+  options: {
+    model: string;
+    signal: AbortSignal;
+    tools?: ToolSpec[];
+    ai: AiTraceContext;
+    onEvent: (event: TurnEvent) => void;
+  },
+): Promise<TurnResult> {
+  const provider = providerForModel(options.model);
+  if (!provider) throw new Error("That model isn't a provider model.");
+  const traceProvider = provider.provider === "gemini" ? "google" : "groq";
+
+  const spanId = createAiTraceId();
+  const startedAt = performance.now();
+  let firstTokenMs: number | undefined;
+  const markFirstToken = () => {
+    if (firstTokenMs === undefined) firstTokenMs = performance.now() - startedAt;
+  };
+
+  try {
+    const response = await postProvider(
+      {
+        model: options.model,
+        messages,
+        ...(options.tools && options.tools.length > 0 ? { tools: options.tools } : {}),
+        stream: true,
+      },
+      options.signal,
+    );
+
+    let text = "";
+    let reasoning = "";
+    const toolCalls: TurnResult["toolCalls"] = [];
+
+    const handle = (event: ProviderStreamEvent) => {
+      if (event.type === "text") {
+        if (!event.text) return;
+        markFirstToken();
+        text += event.text;
+        options.onEvent({ type: "text", text: event.text });
+        return;
+      }
+      if (event.type === "reasoning") {
+        if (!event.text) return;
+        markFirstToken();
+        reasoning += event.text;
+        options.onEvent({ type: "reasoning", text: event.text });
+        return;
+      }
+      if (event.type === "tool") {
+        if (!event.call?.name) return;
+        toolCalls.push(event.call);
+        options.onEvent({ type: "tool", call: event.call });
+        return;
+      }
+      if (event.type === "error") {
+        throw new Error(event.message || "The model stopped unexpectedly.");
+      }
+    };
+
+    const reader = response.body?.getReader();
+    if (reader) {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary !== -1) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          for (const line of block.split("\n")) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const payload = trimmed.slice(5).trim();
+            if (!payload) continue;
+            let event: ProviderStreamEvent;
+            try {
+              event = JSON.parse(payload) as ProviderStreamEvent;
+            } catch {
+              continue;
+            }
+            handle(event);
+          }
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+    }
+
+    const assistant: AgentMessage = { role: "assistant", content: text };
+    if (toolCalls.length > 0) {
+      assistant.tool_calls = toolCalls.map((call) => ({
+        id: call.id,
+        type: "function" as const,
+        function: { name: call.name, arguments: JSON.stringify(call.input) },
+      }));
+    }
+
+    captureAiGeneration(options.ai, {
+      spanId,
+      spanName: "chat_round",
+      model: options.model,
+      provider: traceProvider,
+      input: messages,
+      output: assistant,
+      stream: true,
+      latencyMs: performance.now() - startedAt,
+      ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+      ...(options.tools ? { tools: options.tools } : {}),
+    });
+
+    return { text, reasoning, toolCalls, reasoningDetails: [], assistant, aiSpanId: spanId };
+  } catch (error) {
+    captureAiGeneration(options.ai, {
+      spanId,
+      spanName: "chat_round",
+      model: options.model,
+      provider: traceProvider,
+      input: messages,
+      stream: true,
+      latencyMs: performance.now() - startedAt,
+      ...(firstTokenMs !== undefined ? { firstTokenMs } : {}),
+      ...(options.tools ? { tools: options.tools } : {}),
+      error,
+    });
+    throw error;
+  }
+}
+
 /** One model round, streamed. Tool calls are collected and reported as events. */
 export async function runRound(
   messages: AgentMessage[],
@@ -465,6 +637,8 @@ export async function runRound(
     onEvent: (event: TurnEvent) => void;
   },
 ): Promise<TurnResult> {
+  if (providerForModel(options.model)) return runProviderRound(messages, options);
+
   const spanId = createAiTraceId();
   const startedAt = performance.now();
   let firstTokenMs: number | undefined;

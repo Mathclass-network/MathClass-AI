@@ -15,6 +15,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as UpgradeRouteImport } from './routes/upgrade'
 import { Route as CChatIdRouteImport } from './routes/c.$chatId'
+import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ApiWebReadRouteImport } from './routes/api/web/read'
 import { Route as ApiWebSearchRouteImport } from './routes/api/web/search'
 
@@ -48,6 +49,11 @@ const CChatIdRoute = CChatIdRouteImport.update({
   path: '/c/$chatId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiChatRoute = ApiAiChatRouteImport.update({
+  id: '/api/ai/chat',
+  path: '/api/ai/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebReadRoute = ApiWebReadRouteImport.update({
   id: '/api/web/read',
   path: '/api/web/read',
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
   '/c/$chatId': typeof CChatIdRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
   '/c/$chatId': typeof CChatIdRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/upgrade': typeof UpgradeRoute
   '/c/$chatId': typeof CChatIdRoute
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/web/read': typeof ApiWebReadRoute
   '/api/web/search': typeof ApiWebSearchRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upgrade'
     | '/c/$chatId'
+    | '/api/ai/chat'
     | '/api/web/read'
     | '/api/web/search'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upgrade'
     | '/c/$chatId'
+    | '/api/ai/chat'
     | '/api/web/read'
     | '/api/web/search'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/upgrade'
     | '/c/$chatId'
+    | '/api/ai/chat'
     | '/api/web/read'
     | '/api/web/search'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   UpgradeRoute: typeof UpgradeRoute
   CChatIdRoute: typeof CChatIdRoute
+  ApiAiChatRoute: typeof ApiAiChatRoute
   ApiWebReadRoute: typeof ApiWebReadRoute
   ApiWebSearchRoute: typeof ApiWebSearchRoute
 }
@@ -178,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CChatIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/chat': {
+      id: '/api/ai/chat'
+      path: '/api/ai/chat'
+      fullPath: '/api/ai/chat'
+      preLoaderRoute: typeof ApiAiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/web/read': {
       id: '/api/web/read'
       path: '/api/web/read'
@@ -202,6 +222,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   UpgradeRoute: UpgradeRoute,
   CChatIdRoute: CChatIdRoute,
+  ApiAiChatRoute: ApiAiChatRoute,
   ApiWebReadRoute: ApiWebReadRoute,
   ApiWebSearchRoute: ApiWebSearchRoute,
 }

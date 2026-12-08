@@ -22,8 +22,6 @@ import {
   RotateCcw,
   Search,
   Settings2,
-  Share2,
-  Shuffle,
   Sparkles,
   SquarePen,
   ThumbsDown,
@@ -42,7 +40,6 @@ import PromptBar from "@/components/chat/PromptBar";
 import { RenameDialog } from "@/components/chat/RenameDialog";
 import { SearchDialog } from "@/components/chat/SearchDialog";
 import { SettingsDialog } from "@/components/chat/SettingsDialog";
-import { ShareDialog } from "@/components/chat/ShareDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -352,7 +349,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [hydrated, setHydrated] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [account, setAccount] = useState<PuterAccount | null>(null);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -765,20 +761,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       // Ignore storage failures; the dialog just closes for this session.
     }
   }, []);
-
-  /** Step to a different window of empty-state prompts. */
-  function shufflePresets() {
-    haptic("select");
-    const spread = Math.max(1, PRESETS.length - PRESET_COUNT);
-    const step = PRESET_COUNT + Math.floor(Math.random() * spread);
-    const next = (presetOffset + step) % PRESETS.length;
-    setPresetOffset(next);
-    try {
-      localStorage.setItem(PRESET_KEY, String((next + PRESET_COUNT) % PRESETS.length));
-    } catch {
-      // Storage blocked: the current view is still shuffled.
-    }
-  }
 
   /** Save, edit or forget a memory the model asked for. Stays in the browser. */
   function handleMemoryTool(name: string, input: Record<string, unknown>): ToolResult {
@@ -1595,12 +1577,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         onDeleteMode={deleteMode}
       />
 
-      <ShareDialog
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        {...(activeId ? { url: chatUrlFor(activeId) } : {})}
-      />
-
       <SearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
@@ -1672,18 +1648,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               className={cn(CHIP_BUTTON, "hidden sm:inline-flex")}
             >
               <Search className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                haptic("tap");
-                setShareOpen(true);
-              }}
-              aria-label="Share"
-              title="Share"
-              className={cn(CHIP_BUTTON, "hidden sm:inline-flex")}
-            >
-              <Share2 className="size-4" />
             </button>
             <button
               type="button"
@@ -1852,26 +1816,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
           {!activeChat ? (
             <div className="view-in relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
-              <button
-                type="button"
-                onClick={shufflePresets}
-                aria-label="Shuffle suggestions"
-                title="Shuffle suggestions"
-                className="group/shuffle solid-3d-chip absolute right-3 top-3 grid size-9 place-items-center text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground sm:right-5 sm:top-5"
-              >
-                <Shuffle
-                  className="size-4 transition-transform duration-300 group-hover/shuffle:rotate-180"
-                  strokeWidth={1.8}
-                />
-              </button>
-
               <h1 className="text-center text-[26px] font-semibold tracking-tight sm:text-[32px]">
                 What can I help with?
               </h1>
-              <p className="mt-2 max-w-md text-center text-[13.5px] leading-relaxed text-muted-foreground">
-                Research the web, draft and explain, make charts, or attach an image with +.
-              </p>
-
               <div className="mt-6 w-full max-w-3xl">{composer}</div>
 
               {liveStep && (

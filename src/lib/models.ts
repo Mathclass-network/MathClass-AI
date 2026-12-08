@@ -2,8 +2,9 @@
  * Model catalogue and tone presets.
  *
  * Chat models come from Puter's live catalogue (`puter.ai.listModels()`), with a
- * small curated set shown first. Tones are prompt fragments, not saved state on
- * the server — they only shape how the assistant writes.
+ * small curated set shown first. Providers with their own deployed key are
+ * addressed with a `groq:` or `gemini:` prefix. Tones are prompt fragments, not
+ * saved state on the server — they only shape how the assistant writes.
  */
 
 export type ModelOption = {
@@ -26,6 +27,12 @@ export const CURATED_MODELS: ModelOption[] = [
   { id: "claude-opus-4-8", label: "Claude Opus 4.8", note: "deep" },
   { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash Lite", note: "quick" },
   { id: "gemini-4-argon", label: "Gemini 4 Argon", note: "long context" },
+  // Direct provider models; their server keys are optional. See README.
+  { id: "gemini:gemini-2.5-flash", label: "Gemini 2.5 Flash", note: "Google" },
+  { id: "gemini:gemini-2.5-pro", label: "Gemini 2.5 Pro", note: "Google" },
+  { id: "gemini:gemini-2.5-flash-lite", label: "Gemini 2.5 Flash Lite", note: "Google" },
+  { id: "groq:llama-3.3-70b-versatile", label: "Llama 3.3 70B", note: "Groq" },
+  { id: "groq:openai/gpt-oss-120b", label: "GPT-OSS 120B", note: "Groq" },
 ];
 
 const MAX_LIVE_MODELS = 60;

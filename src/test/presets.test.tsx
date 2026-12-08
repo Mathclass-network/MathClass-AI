@@ -28,19 +28,6 @@ describe("empty-state presets", () => {
     expect(screen.queryByRole("button", { name: "Research a topic" })).not.toBeInTheDocument();
   });
 
-  it("deals a new set of prompts from the shuffle button", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    render(<ChatApp />);
-
-    expect(await screen.findByRole("button", { name: "Research a topic" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Shuffle suggestions" }));
-
-    expect(await screen.findByRole("button", { name: "Explain simply" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Debug code" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Research a topic" })).not.toBeInTheDocument();
-  });
-
   it("has no connect button and keeps search in the sidebar", async () => {
     render(<ChatApp />);
 
@@ -57,13 +44,14 @@ describe("empty-state presets", () => {
   it("keeps the sidebar clean and credits the builder", async () => {
     render(<ChatApp />);
 
-    expect(await screen.findByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Shuffle suggestions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Upgrade/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Get unlimited access")).not.toBeInTheDocument();
     expect(screen.queryByText("How it works")).not.toBeInTheDocument();
     expect(screen.queryByText("Donate")).not.toBeInTheDocument();
-    expect(screen.getByText(/Built by Sawyer Schulz/)).toBeInTheDocument();
-    expect(screen.getByText(/v1\.1\.0/)).toBeInTheDocument();
+    expect(screen.getByText(/Built by ss/)).toBeInTheDocument();
+    expect(screen.getByText(/v1\.2\.0/)).toBeInTheDocument();
   });
 
   it("picks the model from inside the prompt box", async () => {
