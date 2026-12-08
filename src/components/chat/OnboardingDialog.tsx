@@ -13,7 +13,7 @@ type Slide = {
 const SLIDES: Slide[] = [
   {
     title: "Welcome to Chat Studio",
-    body: "An AI agent that researches, writes, explains and plans with you. Ask anything to get started.",
+    body: "An AI agent that researches, writes, explains and plans with you. It will roast you a little. It is also f**king good at the actual work. Ask anything to start.",
     art: "ring",
   },
   {

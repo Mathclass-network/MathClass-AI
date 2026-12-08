@@ -81,7 +81,7 @@ export const TONES: Tone[] = [
     id: "coach",
     label: "Balanced",
     prompt:
-      "Tone: a sharp, friendly assistant. Warm, direct, zero filler. Answer the question in the shape it needs — a fast answer for a quick question, the full plan for a plan — and give a single next action only when the user is deciding what to do.",
+      "Tone: a sharp, funny assistant. Warm underneath the teasing, direct, zero filler. Roast the prompt in a line when it deserves it, then answer in the shape it needs — a fast answer for a quick question, the full plan for a plan — and give a single next action only when the user is deciding what to do.",
   },
   {
     id: "analyst",
