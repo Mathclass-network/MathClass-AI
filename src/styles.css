@@ -413,6 +413,158 @@
     color: var(--color-muted-foreground);
   }
 
+  .prose-chat h4 {
+    font-weight: 600;
+    font-size: 0.96rem;
+    line-height: 1.35;
+    margin-top: 1.15em;
+  }
+
+  .prose-chat hr {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    margin: 1.5em 0;
+  }
+
+  .prose-chat del {
+    color: var(--color-muted-foreground);
+  }
+
+  .prose-chat img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.75rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-muted);
+  }
+
+  /* Checklists from `- [ ]` and `- [x]`. */
+  .prose-chat ul.contains-task-list {
+    list-style: none;
+    padding-left: 0.15em;
+  }
+
+  .prose-chat li.task-list-item::marker {
+    content: "";
+  }
+
+  .prose-chat .task-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.95em;
+    height: 0.95em;
+    margin-right: 0.5em;
+    vertical-align: -0.1em;
+    border: 1.5px solid color-mix(in oklab, var(--color-muted-foreground) 55%, transparent);
+    border-radius: 0.25rem;
+    color: #ffffff;
+  }
+
+  .prose-chat .task-box-done {
+    border-color: var(--color-brand);
+    background: var(--color-brand);
+  }
+
+  /* GitHub-style callouts: > [!NOTE] and friends. */
+  .prose-chat .callout {
+    border-left: 2px solid var(--color-brand);
+    border-radius: 0 0.7rem 0.7rem 0;
+    background: color-mix(in oklab, var(--color-brand) 8%, transparent);
+    padding: 0.65rem 0.85rem;
+  }
+
+  .prose-chat .callout > * {
+    margin: 0;
+  }
+
+  .prose-chat .callout > * + * {
+    margin-top: 0.45em;
+  }
+
+  .prose-chat .callout-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-brand-ink);
+  }
+
+  .prose-chat .callout-tip {
+    border-color: #22c55e;
+    background: color-mix(in oklab, #22c55e 9%, transparent);
+  }
+  .prose-chat .callout-tip .callout-title {
+    color: #16a34a;
+  }
+
+  .prose-chat .callout-important {
+    border-color: #8b5cf6;
+    background: color-mix(in oklab, #8b5cf6 10%, transparent);
+  }
+  .prose-chat .callout-important .callout-title {
+    color: #7c3aed;
+  }
+
+  .prose-chat .callout-warning {
+    border-color: #f59e0b;
+    background: color-mix(in oklab, #f59e0b 10%, transparent);
+  }
+  .prose-chat .callout-warning .callout-title {
+    color: #b45309;
+  }
+
+  .prose-chat .callout-caution {
+    border-color: var(--color-destructive);
+    background: color-mix(in oklab, var(--color-destructive) 9%, transparent);
+  }
+  .prose-chat .callout-caution .callout-title {
+    color: var(--color-destructive);
+  }
+
+  /* Fenced code: language label and a one-tap copy. */
+  .prose-chat .code-shell {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-muted);
+  }
+
+  .prose-chat .code-shell .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0.7rem;
+    border-bottom: 1px solid var(--color-border);
+    font-size: 0.7rem;
+    color: var(--color-muted-foreground);
+  }
+
+  .prose-chat .code-shell .code-lang {
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+  }
+
+  .prose-chat .code-shell .code-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 0.35rem;
+    padding: 0.1rem 0.35rem;
+    transition: color 150ms ease;
+  }
+
+  .prose-chat .code-shell .code-copy:hover {
+    color: var(--color-foreground);
+  }
+
+  .prose-chat .code-shell pre {
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   /* Long-form blog posts read at a slower pace than chat answers. */
   .prose-blog {
     font-size: 1rem;
