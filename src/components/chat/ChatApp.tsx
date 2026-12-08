@@ -94,6 +94,7 @@ import {
   type Memory,
 } from "@/lib/memory";
 import { haptic, readHapticsSetting, writeHapticsSetting } from "@/lib/haptics";
+import { recordSend, sendLimitReason } from "@/lib/send-budget";
 import {
   describeWebTool,
   isCitationLabel,
@@ -1292,10 +1293,22 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     }
   }
 
+  /** Local budget: stop a burst of sends before it reaches the model. */
+  function overSendBudget(): boolean {
+    const reason = sendLimitReason();
+    if (!reason) {
+      recordSend();
+      return false;
+    }
+    toast.error("Slow down for a moment", { description: reason });
+    return true;
+  }
+
   async function send(raw: string) {
     const text = raw.trim();
     const attached = image;
     if ((!text && !attached) || busy) return;
+    if (overSendBudget()) return;
 
     haptic("tap");
     setError(null);
@@ -1409,6 +1422,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (index < 1) return;
     const prior = chat.messages.slice(0, index);
     if (prior[prior.length - 1]?.role !== "user") return;
+    if (overSendBudget()) return;
 
     const assistantId = uid();
     posthog.capture("chat_response_regenerated");
@@ -1442,6 +1456,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const index = chat.messages.findIndex((message) => message.id === messageId);
     const target = chat.messages[index];
     if (!target || target.role !== "user") return;
+    if (overSendBudget()) return;
 
     const edited: Message = { ...target, content: next };
     const prior = [...chat.messages.slice(0, index), edited];
@@ -1617,6 +1632,15 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             aria-label="math_class:network"
             className="flex min-w-0 items-center gap-1 sm:gap-1.5"
           >
+            {/* This site's own logo, first in the row as on math_games. */}
+            <a
+              href="/"
+              aria-label="math_class:ai home"
+              title="math_class:ai"
+              className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#18181b] ring-1 ring-white/10 transition duration-150 hover:ring-white/30 hover:brightness-110 active:scale-95 sm:size-8"
+            >
+              <img src="/icon.svg" alt="" draggable={false} className="size-full object-cover" />
+            </a>
             {NETWORK_SITES.map(({ id, label, href, logo }) => (
               <a
                 key={id}
@@ -1660,15 +1684,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               className={CHIP_BUTTON}
             >
               <Settings2 className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={newChat}
-              aria-label="New chat"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98] sm:h-9 sm:px-3.5"
-            >
-              <SquarePen className="size-4" />
-              <span className="hidden sm:inline">New chat</span>
             </button>
           </div>
         </div>
@@ -1717,7 +1732,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 setMobileSidebar(false);
                 newChat();
               }}
-              className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98]"
             >
               <SquarePen className="size-4" />
               New Chat
