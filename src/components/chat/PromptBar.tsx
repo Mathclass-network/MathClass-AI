@@ -13,6 +13,8 @@ import {
   MessageCircle,
   ImagePlus,
   Lightbulb,
+  Check,
+  Cpu,
   Mic,
   Plus,
   Scale,
@@ -26,10 +28,10 @@ import {
 } from "lucide-react";
 
 import { toneOptions, type CustomMode } from "@/lib/modes";
-import type { ToneId } from "@/lib/models";
+import type { ModelOption, ToneId } from "@/lib/models";
 import { cn } from "@/lib/utils";
 
-type PanelId = "add" | "tone" | null;
+type PanelId = "add" | "tone" | "model" | null;
 
 export interface PromptBarProps {
   value: string;
@@ -37,6 +39,10 @@ export interface PromptBarProps {
   onSubmit: (value: string) => void;
   onStop: () => void;
   busy: boolean;
+  /** Models offered in the in-box picker; hidden when empty. */
+  models?: ModelOption[];
+  model?: string;
+  onModelChange?: (model: string) => void;
   tone: ToneId;
   onToneChange: (tone: ToneId) => void;
   /** User-written modes, appended to the built-in tones. */
@@ -105,6 +111,9 @@ export default function PromptBar({
   onSubmit,
   onStop,
   busy,
+  models = [],
+  model,
+  onModelChange,
   tone,
   onToneChange,
   modes = [],
@@ -236,6 +245,8 @@ export default function PromptBar({
   const tones = useMemo(() => toneOptions(modes), [modes]);
   const activeTone = tones.find((option) => option.id === tone) ?? tones[0]!;
   const ModeIcon = toneIcons[tone] ?? Sparkles;
+  const activeModel = models.find((option) => option.id === model);
+  const modelLabel = activeModel?.label ?? model ?? "";
   const canSend = busy || value.trim().length > 0 || !!image;
 
   return (
@@ -301,14 +312,20 @@ export default function PromptBar({
         )}
 
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <div className="relative">
               <BarButton
                 label="Add"
                 expanded={openPanel === "add"}
                 onClick={() => togglePanel("add")}
               >
-                <Plus size={20} />
+                <Plus
+                  size={20}
+                  className={cn(
+                    "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    openPanel === "add" && "rotate-45",
+                  )}
+                />
               </BarButton>
               {openPanel === "add" && (
                 <Menu side={dropUp ? "up" : "down"}>
@@ -351,20 +368,84 @@ export default function PromptBar({
                 if (file) onPickImage?.(file);
               }}
             />
+
+            {models.length > 0 && (
+              <div className="relative min-w-0">
+                <button
+                  type="button"
+                  aria-label="Model"
+                  aria-haspopup="listbox"
+                  aria-expanded={openPanel === "model"}
+                  onClick={() => togglePanel("model")}
+                  className="flex min-w-0 max-w-[8.5rem] items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-zinc-300 transition-colors duration-200 ease-out hover:bg-foreground/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[12rem]"
+                >
+                  <span className="truncate">{modelLabel}</span>
+                  <ChevronDown
+                    size={14}
+                    className={cn(
+                      "shrink-0 text-zinc-500 transition-transform duration-300 ease-out",
+                      openPanel === "model" && "rotate-180",
+                    )}
+                  />
+                </button>
+                {openPanel === "model" && (
+                  <Menu
+                    side={dropUp ? "up" : "down"}
+                    role="listbox"
+                    minWidth={220}
+                    scroll
+                    className="w-max max-w-[min(300px,calc(100vw-7rem))]"
+                  >
+                    {models.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="option"
+                        aria-selected={option.id === model}
+                        onClick={() => {
+                          onModelChange?.(option.id);
+                          setOpenPanel(null);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-popover-foreground transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          option.id === model && "bg-white/[0.06]",
+                        )}
+                      >
+                        <Cpu size={15} className="shrink-0 text-zinc-500" />
+                        <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                        {option.note && (
+                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                            {option.note}
+                          </span>
+                        )}
+                        {option.id === model && <Check size={14} className="shrink-0" />}
+                      </button>
+                    ))}
+                  </Menu>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <div className="relative">
               <button
                 type="button"
                 aria-haspopup="listbox"
                 aria-expanded={openPanel === "tone"}
                 onClick={() => togglePanel("tone")}
-                className="mx-1 flex items-center gap-1 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary-foreground transition-colors hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`Answer tone: ${activeTone.label}`}
+                className="mx-1 flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1.5 text-sm text-secondary-foreground transition-colors duration-200 ease-out hover:bg-secondary/80 sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ModeIcon size={14} />
-                {activeTone.label}
-                <ChevronDown size={15} />
+                <span className="hidden sm:inline">{activeTone.label}</span>
+                <ChevronDown
+                  size={15}
+                  className={cn(
+                    "transition-transform duration-300 ease-out",
+                    openPanel === "tone" && "rotate-180",
+                  )}
+                />
               </button>
               {openPanel === "tone" && (
                 <Menu align="right" side={dropUp ? "up" : "down"} role="listbox" minWidth={170}>
@@ -406,7 +487,7 @@ export default function PromptBar({
               onClick={handleSubmit}
               disabled={!canSend}
               className={cn(
-                "flex h-9 w-9 items-center justify-center rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                "flex h-9 w-9 items-center justify-center rounded-full transition-[background-color,color,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
                 canSend
                   ? "bg-foreground text-background"
                   : "bg-foreground/15 text-foreground opacity-60",
@@ -449,7 +530,7 @@ function BarButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-9 w-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-200 ease-out hover:bg-foreground/10 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
         className,
       )}
     >
@@ -463,12 +544,16 @@ function Menu({
   side = "down",
   minWidth = 190,
   role,
+  scroll = false,
+  className,
   children,
 }: {
   align?: "left" | "right";
   side?: "up" | "down";
   minWidth?: number;
   role?: string;
+  scroll?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -477,7 +562,9 @@ function Menu({
       data-side={side}
       style={{ minWidth }}
       className={cn(
-        "absolute z-20 rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border",
+        "pb-menu absolute z-20 rounded-2xl bg-popover p-1.5 shadow-lg ring-1 ring-border",
+        scroll && "max-h-[min(320px,50vh)] overflow-y-auto",
+        className,
         side === "up" ? "bottom-11" : "top-11",
         align === "right" ? "right-0" : "left-0",
       )}

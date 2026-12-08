@@ -5,7 +5,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowDown,
-  ArrowUpRight,
   BookOpen,
   ChartLine,
   Code2,
@@ -13,11 +12,9 @@ import {
   Lightbulb,
   ListChecks,
   Check,
-  ChevronDown,
   CircleHelp,
   Copy,
   CornerLeftUp,
-  Heart,
   Loader2,
   MoreHorizontal,
   PanelLeft,
@@ -1532,6 +1529,12 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         abortRef.current?.abort();
       }}
       busy={busy}
+      models={models}
+      model={model}
+      onModelChange={(next) => {
+        haptic("select");
+        setModel(next);
+      }}
       tone={tone}
       onToneChange={(next) => {
         haptic("select");
@@ -1674,6 +1677,18 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               type="button"
               onClick={() => {
                 haptic("tap");
+                setShareOpen(true);
+              }}
+              aria-label="Share"
+              title="Share"
+              className={cn(CHIP_BUTTON, "hidden sm:inline-flex")}
+            >
+              <Share2 className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptic("tap");
                 setSettingsOpen(true);
               }}
               aria-label="Settings"
@@ -1707,11 +1722,13 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         <aside
           aria-label="Chats"
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[85vw] flex-col overflow-hidden rounded-r-2xl bg-sidebar transition-transform duration-200 ease-out md:static md:z-auto md:w-[248px] md:translate-x-0 md:rounded-2xl md:border md:border-[var(--hairline)] md:shadow-none",
+            "fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[85vw] flex-col overflow-hidden rounded-r-2xl bg-sidebar transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:static md:z-auto md:flex md:shrink-0 md:translate-x-0 md:rounded-2xl md:border md:shadow-none md:transition-[width,opacity,margin,border-color] md:[&>*]:min-w-[246px]",
             mobileSidebar
               ? "translate-x-0 shadow-[24px_0_60px_-12px_rgba(0,0,0,0.9)] md:shadow-none"
               : "-translate-x-full",
-            sidebarOpen ? "md:flex" : "md:hidden",
+            sidebarOpen
+              ? "md:w-[248px] md:border-[var(--hairline)] md:opacity-100"
+              : "md:pointer-events-none md:-mr-3 md:w-0 md:border-transparent md:opacity-0",
           )}
         >
           <div className="flex items-center justify-between px-3 pb-1 pt-3 md:hidden">
@@ -1728,20 +1745,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             </button>
           </div>
           <div className="h-2 max-md:hidden" />
-
-          <div className="px-2 pb-2">
-            <a
-              href="/upgrade"
-              aria-label="Upgrade"
-              onClick={() => {
-                haptic("tap");
-                setMobileSidebar(false);
-              }}
-              className="upgrade-pill flex h-9 items-center justify-center rounded-xl text-[12.5px] font-semibold"
-            >
-              <span className="relative">Get unlimited access</span>
-            </a>
-          </div>
 
           <div className="px-2 pb-2">
             <button
@@ -1772,7 +1775,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   <div
                     key={chat.id}
                     className={cn(
-                      "group mb-0.5 flex h-9 items-center rounded-xl pr-1 transition-colors",
+                      "chat-item group mb-0.5 flex h-9 items-center rounded-xl pr-1 transition-[background-color,color] duration-200 ease-out",
                       chat.id === activeId
                         ? "bg-white text-zinc-950"
                         : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
@@ -1828,49 +1831,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           </div>
 
           <div className="border-t border-[var(--hairline)] p-2">
-            <div className="flex flex-col gap-0.5">
-              <button
-                onClick={() => {
-                  haptic("tap");
-                  setShareOpen(true);
-                  setMobileSidebar(false);
-                }}
-                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
-              >
-                <Share2 className="size-4" />
-                Share
-              </button>
-              <button
-                onClick={() => {
-                  haptic("tap");
-                  setSettingsOpen(true);
-                  setMobileSidebar(false);
-                }}
-                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
-              >
-                <Settings2 className="size-4" />
-                Settings
-              </button>
-              <button
-                onClick={() => setWelcomeOpen(true)}
-                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
-              >
-                <CircleHelp className="size-4" />
-                How it works
-              </button>
-              <a
-                href="https://fundrazr.com/62nDBa"
-                target="_blank"
-                rel="noreferrer noopener"
-                className="group flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
-              >
-                <Heart className="size-4 text-rose-400 transition-transform duration-200 group-hover:scale-110" />
-                Donate
-                <ArrowUpRight className="ml-auto size-3 opacity-60" />
-              </a>
-            </div>
-
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[var(--hairline)] px-2.5 pt-2 pb-0.5 text-[11px] text-muted-foreground">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1 text-[11px] text-muted-foreground">
               <span className="truncate">Built by {BUILDER}</span>
               <span className="shrink-0 font-mono">v{APP_VERSION}</span>
             </div>
@@ -1878,40 +1839,19 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         </aside>
 
         <main className="solid-3d-panel flex min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--hairline)] px-2 sm:h-14 sm:px-3">
-            <label className="solid-3d-chip relative flex min-w-0 max-w-[70%] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-zinc-200 hover:text-white">
-              <span className="truncate text-[13px] font-semibold">{modelLabel}</span>
-              <ChevronDown className="size-3.5 shrink-0 text-zinc-400" />
-              <select
-                value={model}
-                onChange={(event) => {
-                  haptic("select");
-                  setModel(event.target.value);
-                }}
-                aria-label="Model"
-                className="absolute inset-0 cursor-pointer opacity-0"
+          {activeChat && (
+            <header className="animate-in fade-in-0 flex h-12 shrink-0 items-center border-b border-[var(--hairline)] px-4 duration-300 sm:h-14 sm:px-5">
+              <span
+                key={activeChat.id}
+                className="animate-in fade-in-0 slide-in-from-left-1 min-w-0 truncate text-[13px] font-semibold text-zinc-200 duration-300"
               >
-                {!models.some((option) => option.id === model) && (
-                  <option value={model}>{model}</option>
-                )}
-                {models.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                    {option.note ? ` — ${option.note}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {activeChat && (
-              <span className="ml-auto hidden min-w-0 truncate pl-3 text-[12px] text-muted-foreground sm:block">
                 {activeChat.title || "New chat"}
               </span>
-            )}
-          </header>
+            </header>
+          )}
 
           {!activeChat ? (
-            <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
+            <div className="view-in relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
               <button
                 type="button"
                 onClick={shufflePresets}
@@ -1987,7 +1927,10 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             <>
               <div className="relative min-h-0 flex-1">
                 <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
-                  <div className="mx-auto w-full max-w-3xl space-y-7 px-4 py-6">
+                  <div
+                    key={activeChat.id}
+                    className="chat-thread mx-auto w-full max-w-3xl space-y-7 px-4 py-6"
+                  >
                     {activeChat.messages.map((message, index) => (
                       <MessageBubble
                         key={message.id}

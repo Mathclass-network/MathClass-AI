@@ -54,13 +54,22 @@ describe("empty-state presets", () => {
     expect(await screen.findByLabelText("Search query")).toBeInTheDocument();
   });
 
-  it("links to the upgrade screen and credits the builder", async () => {
+  it("keeps the sidebar clean and credits the builder", async () => {
     render(<ChatApp />);
 
-    const upgrade = await screen.findByRole("link", { name: /Upgrade/ });
-    expect(upgrade.getAttribute("href")).toBe("/upgrade");
-    expect(screen.getByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Share" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Upgrade/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Get unlimited access")).not.toBeInTheDocument();
+    expect(screen.queryByText("How it works")).not.toBeInTheDocument();
+    expect(screen.queryByText("Donate")).not.toBeInTheDocument();
     expect(screen.getByText(/Built by Sawyer Schulz/)).toBeInTheDocument();
     expect(screen.getByText(/v1\.1\.0/)).toBeInTheDocument();
+  });
+
+  it("picks the model from inside the prompt box", async () => {
+    render(<ChatApp />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Model" }));
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
   });
 });
