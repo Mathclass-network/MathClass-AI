@@ -11,8 +11,13 @@ import type { WebSource } from "@/lib/web";
 
 const EXA_BASE = "https://api.exa.ai";
 
-export function exaConfigured(): boolean {
-  return !!process.env["EXA_API_KEY"]?.trim();
+/** A person's own key wins over the deployment key. */
+function resolveKey(key?: string): string {
+  return key?.trim() || process.env["EXA_API_KEY"]?.trim() || "";
+}
+
+export function exaConfigured(key?: string): boolean {
+  return !!resolveKey(key);
 }
 
 export function exaSetupHint(): string {
@@ -70,9 +75,14 @@ function normalize(raw: unknown): WebSource | null {
   };
 }
 
-async function callExa<T extends ExaResponse>(path: string, body: unknown): Promise<T> {
-  const key = process.env["EXA_API_KEY"]?.trim();
+async function callExa<T extends ExaResponse>(
+  path: string,
+  body: unknown,
+  userKey?: string,
+): Promise<T> {
+  const key = resolveKey(userKey);
   if (!key) throw new Error(exaSetupHint());
+  const ownKey = !!userKey?.trim();
 
   const response = await fetch(`${EXA_BASE}${path}`, {
     method: "POST",
@@ -93,11 +103,17 @@ async function callExa<T extends ExaResponse>(path: string, body: unknown): Prom
           ? payload.message
           : "";
     if (response.status === 401 || response.status === 403) {
-      throw new Error("Exa rejected the API key. Check EXA_API_KEY in the environment.");
+      throw new Error(
+        ownKey
+          ? "Exa rejected the key saved in Settings. Fix or clear the Exa key there."
+          : "Exa rejected the API key. Check EXA_API_KEY in the environment.",
+      );
     }
     if (response.status === 402 || response.status === 429) {
       throw new Error(
-        "Exa is rate limited or out of credits for this key. Try again, or ask a question that doesn't need the web.",
+        ownKey
+          ? "Exa is rate limited or out of credits for your key. Top it up in your Exa account, or ask a question that doesn't need the web."
+          : "Exa is rate limited or out of credits for this key. Try again, or ask a question that doesn't need the web.",
       );
     }
     throw new Error(detail || `Exa request failed (${response.status}).`);
@@ -106,16 +122,24 @@ async function callExa<T extends ExaResponse>(path: string, body: unknown): Prom
 }
 
 /** Ranked pages for a natural-language query, with query-focused excerpts. */
-export async function exaSearch(query: string, numResults: number): Promise<WebSource[]> {
-  const payload = await callExa<ExaResponse>("/search", {
-    query,
-    type: "auto",
-    numResults,
-    contents: {
-      highlights: true,
-      text: { maxCharacters: 2000 },
+export async function exaSearch(
+  query: string,
+  numResults: number,
+  userKey?: string,
+): Promise<WebSource[]> {
+  const payload = await callExa<ExaResponse>(
+    "/search",
+    {
+      query,
+      type: "auto",
+      numResults,
+      contents: {
+        highlights: true,
+        text: { maxCharacters: 2000 },
+      },
     },
-  });
+    userKey,
+  );
   const list: unknown[] = Array.isArray(payload.results) ? payload.results : [];
   return list.flatMap((entry): WebSource[] => {
     const source = normalize(entry);
@@ -124,12 +148,16 @@ export async function exaSearch(query: string, numResults: number): Promise<WebS
 }
 
 /** Clean full text for one URL. */
-export async function exaRead(url: string): Promise<WebSource | null> {
-  const payload = await callExa<ExaResponse>("/contents", {
-    urls: [url],
-    text: { maxCharacters: 12_000 },
-    highlights: true,
-  });
+export async function exaRead(url: string, userKey?: string): Promise<WebSource | null> {
+  const payload = await callExa<ExaResponse>(
+    "/contents",
+    {
+      urls: [url],
+      text: { maxCharacters: 12_000 },
+      highlights: true,
+    },
+    userKey,
+  );
   const list: unknown[] = Array.isArray(payload.results) ? payload.results : [];
   return normalize(list[0]) ?? null;
 }

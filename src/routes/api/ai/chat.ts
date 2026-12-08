@@ -13,13 +13,6 @@ export const Route = createFileRoute("/api/ai/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const limited = checkAiBudget(request);
-        if (limited) {
-          return jsonResponse({ error: limited.message }, 429, [], {
-            "retry-after": String(Math.ceil(limited.retryAfterMs / 1000)),
-          });
-        }
-
         let raw: unknown;
         try {
           raw = await request.json();
@@ -29,6 +22,15 @@ export const Route = createFileRoute("/api/ai/chat")({
 
         const chat = readChatRequest(raw);
         if ("error" in chat) return jsonResponse({ error: chat.error }, 400);
+
+        // A key saved in Settings spends that person's quota, so the shared
+        // budget only applies to requests that use the deployment key.
+        const limited = chat.apiKey ? null : checkAiBudget(request);
+        if (limited) {
+          return jsonResponse({ error: limited.message }, 429, [], {
+            "retry-after": String(Math.ceil(limited.retryAfterMs / 1000)),
+          });
+        }
 
         try {
           if (chat.stream) return await streamProviderReply(chat, request.signal);

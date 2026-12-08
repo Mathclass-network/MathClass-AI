@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { SettingsDialog } from "@/components/chat/SettingsDialog";
+import type { ApiKeys } from "@/lib/api-keys";
 import type { CustomMode } from "@/lib/modes";
 
 type Overrides = {
@@ -10,6 +11,7 @@ type Overrides = {
   onDeleteMode?: (id: string) => void;
   onToneChange?: (tone: string) => void;
   onNotificationsChange?: (enabled: boolean) => void;
+  apiKeys?: ApiKeys;
 };
 
 function renderSettings(overrides: Overrides = {}) {
@@ -40,6 +42,8 @@ function renderSettings(overrides: Overrides = {}) {
       modes={overrides.modes ?? []}
       onCreateMode={overrides.onCreateMode ?? vi.fn()}
       onDeleteMode={overrides.onDeleteMode ?? vi.fn()}
+      apiKeys={overrides.apiKeys ?? {}}
+      onApiKeysChange={vi.fn()}
     />,
   );
 }

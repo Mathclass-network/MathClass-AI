@@ -61,6 +61,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Toaster } from "@/components/ui/sonner";
+import { hasWebKey, keyForModel, loadApiKeys, saveApiKeys, type ApiKeys } from "@/lib/api-keys";
 import { parseChartSpec } from "@/lib/chart";
 import { describeTool, formatBytes, type ToolResult } from "@/lib/tools";
 import {
@@ -410,6 +411,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [account, setAccount] = useState<PuterAccount | null>(null);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [haptics, setHaptics] = useState(true);
+  const [apiKeys, setApiKeys] = useState<ApiKeys>({});
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [renamingChat, setRenamingChat] = useState<Chat | null>(null);
   const [showJump, setShowJump] = useState(false);
@@ -467,6 +469,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const savedModel = localStorage.getItem(MODEL_KEY);
     if (savedModel) setModel(savedModel);
     setHaptics(readHapticsSetting());
+    setApiKeys(loadApiKeys());
     try {
       const notificationsAllowed =
         localStorage.getItem(NOTIFICATIONS_KEY) === "1" &&
@@ -810,6 +813,13 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     }
   }
 
+  /** Save the person's own provider keys. They lift the shared rate limits. */
+  function chooseApiKeys(next: ApiKeys) {
+    setApiKeys(next);
+    saveApiKeys(next);
+    haptic("done");
+  }
+
   const closeWelcome = useCallback(() => {
     setWelcomeOpen(false);
     try {
@@ -1016,7 +1026,10 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         return { ok: false, isError: true, text: `Unknown tool "${name}".` };
       }
       const now = Date.now();
-      const blocked = webLimitReason(webCalls, webWindowRef.current, now);
+      // Lookups on a saved Exa or Tavily key spend that quota, so skip the budget.
+      const blocked = hasWebKey(apiKeys)
+        ? null
+        : webLimitReason(webCalls, webWindowRef.current, now);
       if (blocked) return { ok: false, isError: true, text: blocked };
       webCalls += 1;
       webWindowRef.current = [...pruneWebCalls(webWindowRef.current, now), now];
@@ -1351,6 +1364,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
   /** Local budget: stop a burst of sends before it reaches the model. */
   function overSendBudget(): boolean {
+    // A model running on the person's own key is their bill, not a shared one.
+    if (keyForModel(model, apiKeys)) return false;
     const reason = sendLimitReason();
     if (!reason) {
       recordSend();
@@ -1647,6 +1662,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         modes={modes}
         onCreateMode={createMode}
         onDeleteMode={deleteMode}
+        apiKeys={apiKeys}
+        onApiKeysChange={chooseApiKeys}
       />
 
       <SearchDialog
@@ -1815,10 +1832,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
           {/* Open panel: the collapse control and search live in this header. */}
           <div className={cn("flex min-h-0 flex-1 flex-col", !sidebarOpen && "md:hidden")}>
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-1 pt-2.5">
-              <span className="truncate font-mono text-[11px] font-semibold tracking-tight text-zinc-300">
-                math_class:ai
-              </span>
+            <div className="flex items-center justify-end gap-2 px-2.5 pb-1 pt-2.5">
               <div className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="math_class:ai {AI}">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="math_class:ai {SS}">
   <defs>
     <clipPath id="tile">
       <rect width="512" height="512" rx="112"/>
@@ -23,6 +23,7 @@
       <stop offset="0" stop-color="#000000" stop-opacity="0"/>
       <stop offset="1" stop-color="#000000" stop-opacity="0.42"/>
     </linearGradient>
+    <!-- The braces keep the neutral silver bevel of the network icon. -->
     <linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="110" y1="140" x2="380" y2="386">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
       <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.5"/>
@@ -35,14 +36,26 @@
       <stop offset="0.7" stop-color="#5e5e69"/>
       <stop offset="1" stop-color="#414149"/>
     </linearGradient>
+    <!-- math_class:ai wears the math_games [ss] in its own colour. -->
+    <linearGradient id="edgeAccent" gradientUnits="userSpaceOnUse" x1="150" y1="160" x2="370" y2="340">
+      <stop offset="0" stop-color="#eafff4" stop-opacity="0.95"/>
+      <stop offset="0.4" stop-color="#9dffd9" stop-opacity="0.55"/>
+      <stop offset="0.75" stop-color="#34d399" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#0f9b7d" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="faceAccent" gradientUnits="userSpaceOnUse" x1="150" y1="160" x2="370" y2="340">
+      <stop offset="0" stop-color="#c8ffe9"/>
+      <stop offset="0.32" stop-color="#63eeb8"/>
+      <stop offset="0.68" stop-color="#1fb98c"/>
+      <stop offset="1" stop-color="#0b7358"/>
+    </linearGradient>
     <g id="braces" fill="none" stroke-linecap="square" stroke-linejoin="round">
       <path d="M 113 163 L 100 163 Q 92 163 92 175 L 92 232 L 79 256 L 92 280 L 92 337 Q 92 349 100 349 L 113 349"/>
       <path d="M 399 163 L 412 163 Q 420 163 420 175 L 420 232 L 433 256 L 420 280 L 420 337 Q 420 349 412 349 L 399 349"/>
     </g>
     <g id="esses" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M 168 334 L 222 178 L 276 334"/>
-      <path d="M 189 276 L 255 276"/>
-      <path d="M 340 178 L 340 334"/>
+      <path d="M 233 196 C 226 177 205 168 187 172 C 166 177 156 198 165 216 C 172 230 196 237 212 247 C 229 258 234 287 221 307 C 208 326 181 331 164 318"/>
+      <path d="M 357 196 C 350 177 329 168 311 172 C 290 177 280 198 289 216 C 296 230 320 237 336 247 C 353 258 358 287 345 307 C 332 326 305 331 288 318"/>
     </g>
   </defs>
 
@@ -63,12 +76,12 @@
   <!-- Rim: a wider stroke left visible as a bevel edge around each letter. -->
   <g>
     <use href="#braces" xlink:href="#braces" stroke="url(#edge)" stroke-width="28"/>
-    <use href="#esses" xlink:href="#esses" stroke="url(#edge)" stroke-width="33"/>
+    <use href="#esses" xlink:href="#esses" stroke="url(#edgeAccent)" stroke-width="33"/>
   </g>
   <!-- Face -->
   <g>
     <use href="#braces" xlink:href="#braces" stroke="url(#face)" stroke-width="25"/>
-    <use href="#esses" xlink:href="#esses" stroke="url(#face)" stroke-width="30"/>
+    <use href="#esses" xlink:href="#esses" stroke="url(#faceAccent)" stroke-width="30"/>
   </g>
   </g>
 </svg>

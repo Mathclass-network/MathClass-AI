@@ -10,8 +10,31 @@ import type { WebSource } from "@/lib/web";
 import { exaConfigured, exaRead, exaSearch } from "@/server/exa.server";
 import { tavilyConfigured, tavilyExtract, tavilySearch } from "@/server/tavily.server";
 
-export function webConfigured(): boolean {
-  return exaConfigured() || tavilyConfigured();
+/** Keys a person saved in Settings. They are billed to that owner. */
+export type UserKeys = { exa?: string; tavily?: string };
+
+export function userWebKey(keys: UserKeys): boolean {
+  return Boolean(keys.exa || keys.tavily);
+}
+
+const MAX_KEY_CHARS = 200;
+
+/** Read and trim the optional keys from a request body. */
+export function readUserKeys(raw: unknown): UserKeys {
+  if (!raw || typeof raw !== "object") return {};
+  const record = raw as Record<string, unknown>;
+  const keys: UserKeys = {};
+  for (const id of ["exa", "tavily"] as const) {
+    const value = record[id];
+    if (typeof value !== "string") continue;
+    const clean = value.replace(/\s+/g, "").slice(0, MAX_KEY_CHARS);
+    if (clean) keys[id] = clean;
+  }
+  return keys;
+}
+
+export function webConfigured(keys: UserKeys = {}): boolean {
+  return exaConfigured(keys.exa) || tavilyConfigured(keys.tavily);
 }
 
 export function webSetupHint(): string {
@@ -32,10 +55,15 @@ function dedupeKey(url: string): string {
 export async function searchWeb(
   query: string,
   numResults: number,
+  keys: UserKeys = {},
 ): Promise<{ sources: WebSource[]; providers: string[] }> {
   const tasks: { name: string; run: Promise<WebSource[]> }[] = [];
-  if (exaConfigured()) tasks.push({ name: "Exa", run: exaSearch(query, numResults) });
-  if (tavilyConfigured()) tasks.push({ name: "Tavily", run: tavilySearch(query, numResults) });
+  if (exaConfigured(keys.exa)) {
+    tasks.push({ name: "Exa", run: exaSearch(query, numResults, keys.exa) });
+  }
+  if (tavilyConfigured(keys.tavily)) {
+    tasks.push({ name: "Tavily", run: tavilySearch(query, numResults, keys.tavily) });
+  }
   if (tasks.length === 0) throw new Error(webSetupHint());
 
   const settled = await Promise.allSettled(tasks.map((task) => task.run));
@@ -78,12 +106,12 @@ export async function searchWeb(
   return { sources: merged.slice(0, Math.max(numResults, 5)), providers };
 }
 
-export async function readPage(url: string): Promise<WebSource | null> {
-  if (!webConfigured()) throw new Error(webSetupHint());
+export async function readPage(url: string, keys: UserKeys = {}): Promise<WebSource | null> {
+  if (!webConfigured(keys)) throw new Error(webSetupHint());
 
   const attempts: (() => Promise<WebSource | null>)[] = [];
-  if (tavilyConfigured()) attempts.push(() => tavilyExtract(url));
-  if (exaConfigured()) attempts.push(() => exaRead(url));
+  if (tavilyConfigured(keys.tavily)) attempts.push(() => tavilyExtract(url, keys.tavily));
+  if (exaConfigured(keys.exa)) attempts.push(() => exaRead(url, keys.exa));
 
   let lastError: unknown = null;
   for (const attempt of attempts) {

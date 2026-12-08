@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -6,14 +6,44 @@ import { cn } from "@/lib/utils";
 
 type Slide = {
   title: string;
-  body: string;
+  body: ReactNode;
   art: "ring" | "steps" | "chart";
 };
+
+/**
+ * A swear word on the welcome slide, hidden until it is asked for: blurred,
+ * then sharp on hover, focus or tap. The word stays in the text for reader
+ * mode, only the pixels are hidden.
+ */
+function Blurred({ children }: { children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => setShown((current) => !current)}
+      onMouseEnter={() => setShown(true)}
+      aria-pressed={shown}
+      aria-label={shown ? undefined : "Hidden swear word. Tap to show."}
+      className={cn(
+        "cursor-help appearance-none rounded-[3px] bg-white/5 px-[2px] align-baseline text-inherit transition-[filter] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        shown ? "blur-0" : "select-none blur-[5px]",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 const SLIDES: Slide[] = [
   {
     title: "Welcome to Chat Studio",
-    body: "An AI agent that researches, writes, explains and plans with you. It will roast you a little. It is also f**king good at the actual work. Ask anything to start.",
+    body: (
+      <>
+        An AI agent that researches, writes, explains and plans with you. It will roast you a
+        little. It is also <Blurred>fucking</Blurred> good at the actual work, and it never pads a
+        reply with <Blurred>bullshit</Blurred>. Ask anything to start.
+      </>
+    ),
     art: "ring",
   },
   {

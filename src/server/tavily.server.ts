@@ -11,8 +11,13 @@ import type { WebSource } from "@/lib/web";
 
 const TAVILY_BASE = "https://api.tavily.com";
 
-export function tavilyConfigured(): boolean {
-  return !!process.env["TAVILY_API_KEY"]?.trim();
+/** A person's own key wins over the deployment key. */
+function resolveKey(key?: string): string {
+  return key?.trim() || process.env["TAVILY_API_KEY"]?.trim() || "";
+}
+
+export function tavilyConfigured(key?: string): boolean {
+  return !!resolveKey(key);
 }
 
 type TavilySearchResult = {
@@ -52,11 +57,16 @@ function errorDetail(payload: { detail?: unknown }): string {
   return "";
 }
 
-async function callTavily<T extends { detail?: unknown }>(path: string, body: unknown): Promise<T> {
-  const key = process.env["TAVILY_API_KEY"]?.trim();
+async function callTavily<T extends { detail?: unknown }>(
+  path: string,
+  body: unknown,
+  userKey?: string,
+): Promise<T> {
+  const key = resolveKey(userKey);
   if (!key) {
     throw new Error("Web research isn't configured. Add TAVILY_API_KEY to the environment.");
   }
+  const ownKey = !!userKey?.trim();
 
   const response = await fetch(`${TAVILY_BASE}${path}`, {
     method: "POST",
@@ -71,11 +81,17 @@ async function callTavily<T extends { detail?: unknown }>(path: string, body: un
   const payload = (await response.json().catch(() => ({}))) as T;
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw new Error("Tavily rejected the API key. Check TAVILY_API_KEY in the environment.");
+      throw new Error(
+        ownKey
+          ? "Tavily rejected the key saved in Settings. Fix or clear the Tavily key there."
+          : "Tavily rejected the API key. Check TAVILY_API_KEY in the environment.",
+      );
     }
     if (response.status === 429 || response.status === 432) {
       throw new Error(
-        "Tavily is rate limited or out of credits for this key. Try again, or ask a question that doesn't need the web.",
+        ownKey
+          ? "Tavily is rate limited or out of credits for your key. Top it up in your Tavily account, or ask a question that doesn't need the web."
+          : "Tavily is rate limited or out of credits for this key. Try again, or ask a question that doesn't need the web.",
       );
     }
     throw new Error(errorDetail(payload) || `Tavily request failed (${response.status}).`);
@@ -84,15 +100,23 @@ async function callTavily<T extends { detail?: unknown }>(path: string, body: un
 }
 
 /** Ranked pages with snippets (and full text when Tavily returns it). */
-export async function tavilySearch(query: string, numResults: number): Promise<WebSource[]> {
-  const payload = await callTavily<TavilySearchResponse>("/search", {
-    query,
-    search_depth: "advanced",
-    max_results: numResults,
-    topic: "general",
-    include_raw_content: true,
-    include_published_date: true,
-  });
+export async function tavilySearch(
+  query: string,
+  numResults: number,
+  userKey?: string,
+): Promise<WebSource[]> {
+  const payload = await callTavily<TavilySearchResponse>(
+    "/search",
+    {
+      query,
+      search_depth: "advanced",
+      max_results: numResults,
+      topic: "general",
+      include_raw_content: true,
+      include_published_date: true,
+    },
+    userKey,
+  );
 
   const list: unknown[] = Array.isArray(payload.results) ? payload.results : [];
   return list.flatMap((entry): WebSource[] => {
@@ -124,12 +148,16 @@ export async function tavilySearch(query: string, numResults: number): Promise<W
 }
 
 /** Clean page text for one URL. */
-export async function tavilyExtract(url: string): Promise<WebSource | null> {
-  const payload = await callTavily<TavilyExtractResponse>("/extract", {
-    urls: [url],
-    extract_depth: "basic",
-    format: "markdown",
-  });
+export async function tavilyExtract(url: string, userKey?: string): Promise<WebSource | null> {
+  const payload = await callTavily<TavilyExtractResponse>(
+    "/extract",
+    {
+      urls: [url],
+      extract_depth: "basic",
+      format: "markdown",
+    },
+    userKey,
+  );
 
   const list: unknown[] = Array.isArray(payload.results) ? payload.results : [];
   const first = list[0];

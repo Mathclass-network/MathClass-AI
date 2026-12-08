@@ -5,6 +5,7 @@
  * /api/ai/chat instead, where the provider key lives.
  */
 
+import { keyForModel } from "@/lib/api-keys";
 import { providerForModel } from "@/lib/providers";
 
 export type ChatRole = "user" | "assistant" | "system";
@@ -454,11 +455,17 @@ export async function suggestFollowups(
   }
 }
 
-async function postProvider(body: unknown, signal?: AbortSignal): Promise<Response> {
+async function postProvider(
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<Response> {
+  // A key saved in Settings rides along with the request, so the route bills
+  // that owner instead of the deployment and skips its rate limit.
+  const apiKey = keyForModel(typeof body["model"] === "string" ? body["model"] : "");
   const response = await fetch("/api/ai/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, ...(apiKey ? { apiKey } : {}) }),
     ...(signal ? { signal } : {}),
   });
   if (!response.ok) {

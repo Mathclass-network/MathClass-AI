@@ -6,6 +6,7 @@
  * with the exact URL of every source so answers can cite it inline.
  */
 
+import { webRequestKeys } from "@/lib/api-keys";
 import type { ToolSpec } from "@/lib/puter";
 import type { ToolResult } from "@/lib/tools";
 
@@ -161,11 +162,14 @@ function formatSources(query: string, sources: WebSource[]): string {
 type SearchResponse = { sources?: WebSource[]; error?: string };
 type ReadResponse = { source?: WebSource | null; error?: string };
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function postJson<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  // A saved Exa or Tavily key rides along, so the route spends that quota and
+  // skips its own rate limit for this lookup.
+  const keys = webRequestKeys();
   const response = await fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, ...(keys ? { keys } : {}) }),
   });
   const payload = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {

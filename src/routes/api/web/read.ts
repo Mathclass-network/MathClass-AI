@@ -3,16 +3,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { jsonResponse } from "@/server/http.server";
 import { logPostHog } from "@/server/posthog-logs.server";
 import { checkWebBudget } from "@/server/web-budget.server";
-import { readPage, webConfigured, webSetupHint } from "@/server/web.server";
+import {
+  readPage,
+  readUserKeys,
+  userWebKey,
+  webConfigured,
+  webSetupHint,
+} from "@/server/web.server";
 
-type ReadBody = { url?: unknown };
+type ReadBody = { url?: unknown; keys?: unknown };
 
 export const Route = createFileRoute("/api/web/read")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (!webConfigured()) return jsonResponse({ error: webSetupHint() }, 503);
-
         let body: ReadBody;
         try {
           body = (await request.json()) as ReadBody;
@@ -20,12 +24,16 @@ export const Route = createFileRoute("/api/web/read")({
           return jsonResponse({ error: "Invalid JSON body." }, 400);
         }
 
+        // Keys saved in Settings spend that person's quota, not the deployment's.
+        const keys = readUserKeys(body.keys);
+        if (!webConfigured(keys)) return jsonResponse({ error: webSetupHint() }, 503);
+
         const raw = typeof body.url === "string" ? body.url.trim() : "";
         if (!/^https?:\/\//i.test(raw)) {
           return jsonResponse({ error: "A valid http(s) URL is required." }, 400);
         }
 
-        const limited = checkWebBudget(request);
+        const limited = userWebKey(keys) ? null : checkWebBudget(request);
         if (limited) {
           return jsonResponse({ error: limited.message }, 429, [], {
             "retry-after": String(Math.ceil(limited.retryAfterMs / 1000)),
@@ -33,7 +41,7 @@ export const Route = createFileRoute("/api/web/read")({
         }
 
         try {
-          const source = await readPage(raw);
+          const source = await readPage(raw, keys);
           if (!source) {
             logPostHog("warn", "web research page unavailable", { operation: "read" });
             return jsonResponse({ error: "That page couldn't be read." }, 404);

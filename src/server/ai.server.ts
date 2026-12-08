@@ -54,6 +54,8 @@ export type ChatRequest = {
   messages: AgentMessage[];
   tools: ToolSpec[];
   stream: boolean;
+  /** A key the person saved in Settings, billed to them and exempt from the budget. */
+  apiKey?: string;
 };
 
 export type ChatRequestError = { error: string };
@@ -129,12 +131,16 @@ export function readChatRequest(raw: unknown): ChatRequest | ChatRequestError {
     .filter(isToolSpec)
     .slice(0, MAX_TOOLS);
 
+  const rawKey = typeof body["apiKey"] === "string" ? body["apiKey"] : "";
+  const apiKey = rawKey.replace(/\s+/g, "").slice(0, 200);
+
   return {
     provider: parsed.provider,
     model: parsed.model,
     messages: wire,
     tools,
     stream: body["stream"] !== false,
+    ...(apiKey ? { apiKey } : {}),
   };
 }
 
@@ -151,7 +157,11 @@ function wireMessage(message: AgentMessage): Record<string, unknown> {
 
 type ErrorPayload = { error?: unknown; message?: unknown };
 
-async function upstreamError(provider: ApiProvider, response: Response): Promise<ProviderError> {
+async function upstreamError(
+  provider: ApiProvider,
+  response: Response,
+  ownKey: boolean,
+): Promise<ProviderError> {
   const payload = (await response.json().catch(() => null)) as ErrorPayload | null;
   const error = payload?.error;
   const detail =
@@ -165,13 +175,17 @@ async function upstreamError(provider: ApiProvider, response: Response): Promise
 
   if (response.status === 401 || response.status === 403) {
     return new ProviderError(
-      `${providerLabel(provider)} rejected the API key. Check ${PROVIDER_ENV[provider]} in the environment.`,
+      ownKey
+        ? `${providerLabel(provider)} rejected the key saved in Settings. Fix or clear it there to use the shared key.`
+        : `${providerLabel(provider)} rejected the API key. Check ${PROVIDER_ENV[provider]} in the environment.`,
       502,
     );
   }
   if (response.status === 429) {
     return new ProviderError(
-      `${providerLabel(provider)} is rate limiting this key. Try again in a moment, or pick another model.`,
+      ownKey
+        ? `${providerLabel(provider)} is rate limiting your key. Top it up in your ${providerLabel(provider)} account, or wait a moment.`
+        : `${providerLabel(provider)} is rate limiting this key. Try again in a moment, or pick another model.`,
       429,
     );
   }
@@ -188,7 +202,8 @@ async function upstreamError(provider: ApiProvider, response: Response): Promise
 }
 
 async function postProvider(request: ChatRequest, signal?: AbortSignal): Promise<Response> {
-  const key = keyFor(request.provider);
+  const ownKey = !!request.apiKey?.trim();
+  const key = ownKey ? request.apiKey!.trim() : keyFor(request.provider);
   if (!key) throw new ProviderError(providerSetupHint(request.provider), 503);
 
   const response = await fetch(ENDPOINTS[request.provider], {
@@ -205,7 +220,7 @@ async function postProvider(request: ChatRequest, signal?: AbortSignal): Promise
     }),
     ...(signal ? { signal } : {}),
   });
-  if (!response.ok) throw await upstreamError(request.provider, response);
+  if (!response.ok) throw await upstreamError(request.provider, response, ownKey);
   return response;
 }
 

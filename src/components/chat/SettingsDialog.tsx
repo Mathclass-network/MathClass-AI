@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { Bell, Check, Cloud, Loader2, Sparkles, Trash2, Vibrate, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Bell, Check, Cloud, KeyRound, Loader2, Sparkles, Trash2, Vibrate, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { KEY_FIELDS, type ApiKeys } from "@/lib/api-keys";
 import { hapticSupported, type HapticKind } from "@/lib/haptics";
 import type { Memory } from "@/lib/memory";
 import type { PuterAccount } from "@/lib/puter-sync";
@@ -44,6 +45,8 @@ export function SettingsDialog({
   modes,
   onCreateMode,
   onDeleteMode,
+  apiKeys,
+  onApiKeysChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -70,12 +73,19 @@ export function SettingsDialog({
   modes: CustomMode[];
   onCreateMode: (name: string, instruction: string) => void;
   onDeleteMode: (id: string) => void;
+  apiKeys: ApiKeys;
+  onApiKeysChange: (keys: ApiKeys) => void;
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const [draftKeys, setDraftKeys] = useState<ApiKeys>(apiKeys);
+  const keysDirty = KEY_FIELDS.some(
+    (field) => (draftKeys[field.id] ?? "") !== (apiKeys[field.id] ?? ""),
+  );
   const [modeName, setModeName] = useState("");
   const [modeInstruction, setModeInstruction] = useState("");
   const modeFull = modes.length >= MODE_LIMIT;
   const canSaveMode = !modeFull && modeName.trim().length > 0 && modeInstruction.trim().length > 0;
+  useEffect(() => setDraftKeys(apiKeys), [apiKeys]);
   const canVibrate = hapticSupported();
   const synced = account?.signedIn === true && !account.guest;
   const syncLabel = !account
@@ -275,6 +285,72 @@ export function SettingsDialog({
                   </button>
                 </div>
               </form>
+            </div>
+          </Section>
+
+          <Section
+            title="Your API keys"
+            hint="Add your own keys and the rate limits skip your requests."
+          >
+            <div className="rounded-xl border border-border bg-card/60 p-3">
+              <div className="space-y-3">
+                {KEY_FIELDS.map((field) => {
+                  const saved = Boolean(apiKeys[field.id]);
+                  const id = `api-key-${field.id}`;
+                  return (
+                    <div key={field.id}>
+                      <label
+                        htmlFor={id}
+                        className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground"
+                      >
+                        <KeyRound className="size-3" />
+                        {field.label}
+                        {saved && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-400">
+                            <Check className="size-2.5" /> saved
+                          </span>
+                        )}
+                      </label>
+                      <input
+                        id={id}
+                        type="password"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={draftKeys[field.id] ?? ""}
+                        onChange={(event) =>
+                          setDraftKeys((current) => ({
+                            ...current,
+                            [field.id]: event.target.value,
+                          }))
+                        }
+                        placeholder={field.placeholder}
+                        className="mt-1 w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-[12px] outline-none transition-colors focus:border-foreground/30"
+                      />
+                      <p className="mt-1 text-[10.5px] leading-snug text-muted-foreground/70">
+                        {field.hint}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <span className="min-w-0 flex-1 text-[10.5px] leading-snug text-muted-foreground/70">
+                  Stored in this browser only and sent with your own requests. Clear a field to fall
+                  back to the shared key.
+                </span>
+                <button
+                  type="button"
+                  disabled={!keysDirty}
+                  onClick={() => {
+                    onHapticTest("done");
+                    onApiKeysChange(draftKeys);
+                  }}
+                  className="shrink-0 rounded-lg bg-primary px-2.5 py-1 text-[11.5px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  Save keys
+                </button>
+              </div>
             </div>
           </Section>
 
