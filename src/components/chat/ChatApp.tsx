@@ -33,6 +33,7 @@ import {
   ThumbsUp,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { usePostHog } from "posthog-js/react";
@@ -209,6 +210,34 @@ const PRESET_COUNT = 4;
 const PRESET_KEY = "chat-studio:preset-offset";
 
 const MAX_TOOL_ROUNDS = 6;
+
+// The math_class network, shown as round logo buttons at the top left exactly
+// as on math_games, so moving between the sites feels like one product.
+const NETWORK_SITES = [
+  {
+    id: "games",
+    label: "Unblocked games",
+    href: "https://games.mathclass.uk",
+    logo: "/network/games.svg",
+  },
+  {
+    id: "movies",
+    label: "Unblocked movies",
+    href: "https://watch.benlaunches.icu",
+    logo: "/network/movies.png",
+  },
+  { id: "chat", label: "Chat", href: "https://chat.mathclass.uk", logo: "/network/chat.svg" },
+  {
+    id: "proxy",
+    label: "Web proxy",
+    href: "https://browse.benlaunches.icu",
+    logo: "/network/proxy.svg",
+  },
+] as const;
+
+/** Icon button in the top bar: a hairline circle, as on math_games. */
+const CHIP_BUTTON =
+  "solid-3d-chip inline-flex size-8 shrink-0 items-center justify-center text-zinc-300 hover:text-white sm:size-9";
 
 function systemPrompt(tonePrompt: string, hasImage: boolean, memories: Memory[]): string {
   const now = new Date();
@@ -1521,7 +1550,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background font-sans text-foreground">
       <Toaster position="top-center" />
 
       <OnboardingDialog
@@ -1585,408 +1614,460 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         onSave={commitRename}
       />
 
-      {mobileSidebar && (
-        <div
-          className="fixed inset-0 z-30 bg-foreground/25 md:hidden"
-          onClick={() => setMobileSidebar(false)}
-        />
-      )}
-
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col bg-sidebar transition-transform duration-200 md:static md:translate-x-0",
-          mobileSidebar ? "translate-x-0" : "-translate-x-full",
-          sidebarOpen ? "md:flex" : "md:hidden",
-        )}
-      >
-        <div className="flex items-center justify-between px-2 py-2">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileSidebar(false);
-                setSidebarOpen(false);
-              }}
-              aria-label="Close sidebar"
-              title="Close sidebar"
-              className="hidden size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground active:scale-[0.97] md:grid"
-            >
-              <PanelLeft className="size-[18px]" strokeWidth={1.9} />
-            </button>
-            <NavToggle
-              open
-              label="Close sidebar"
-              onClick={() => {
-                setMobileSidebar(false);
-                setSidebarOpen(false);
-              }}
-              className="hover:bg-sidebar-accent md:hidden"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              haptic("tap");
-              setSearchOpen(true);
-            }}
-            aria-label="Search this site"
-            title="Search this site"
-            className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-          >
-            <Search className="size-[18px]" />
-          </button>
-        </div>
-
-        <div className="px-2 pb-2">
-          <a
-            href="/upgrade"
-            aria-label="Upgrade"
-            onClick={() => {
-              haptic("tap");
-              setMobileSidebar(false);
-            }}
-            className="upgrade-pill flex h-10 items-center justify-center rounded-full text-[13.5px] font-semibold"
-          >
-            <span className="relative">Get unlimited access</span>
-          </a>
-        </div>
-
-        <div className="px-2 pb-2">
-          <button
-            type="button"
-            onClick={newChat}
-            className="flex h-9 w-full items-center gap-2 rounded-lg border border-sidebar-border px-2 text-left text-[13px] text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-          >
-            <SquarePen className="size-4 text-muted-foreground" />
-            New Chat
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          {chats.length === 0 ? (
-            <p className="px-3 py-6 text-[13px] leading-relaxed text-muted-foreground">
-              No chats yet.
-            </p>
-          ) : (
-            <>
-              <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">Chats</p>
-              {chats.map((chat) => (
-                <div
-                  key={chat.id}
-                  className={cn(
-                    "group flex items-center rounded-lg transition-colors",
-                    chat.id === activeId ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/70",
-                  )}
-                >
-                  <button
-                    onClick={() => focusChat(chat.id)}
-                    className="min-w-0 flex-1 truncate px-3 py-2 text-left text-[13.5px]"
-                  >
-                    {chat.title || "New chat"}
-                  </button>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        aria-label={`Actions for ${chat.title}`}
-                        className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-sidebar-border/50 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={4} className="w-44">
-                      <DropdownMenuItem onSelect={() => startRename(chat)}>
-                        <PenLine />
-                        Rename
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void titleChat(chat, true)}>
-                        <Sparkles />
-                        Name with AI
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onSelect={() => deleteChat(chat.id)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Trash2 />
-                        Delete chat
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-
-        <div className="border-t border-sidebar-border/80 p-2">
-          <div className="mt-1 flex gap-0.5 overflow-x-auto border-t border-sidebar-border/60 pt-1 [scrollbar-width:none] md:block md:space-y-0.5">
-            <button
-              onClick={() => {
-                haptic("tap");
-                setShareOpen(true);
-                setMobileSidebar(false);
-              }}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 md:w-full md:gap-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <Share2 className="size-3.5" />
-              Share
-            </button>
-            <button
-              onClick={() => {
-                haptic("tap");
-                setSettingsOpen(true);
-                setMobileSidebar(false);
-              }}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 md:w-full md:gap-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <Settings2 className="size-3.5" />
-              Settings
-            </button>
-            <button
-              onClick={() => setWelcomeOpen(true)}
-              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 md:w-full md:gap-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <CircleHelp className="size-3.5" />
-              How it works
-            </button>
-            <a
-              href="https://fundrazr.com/62nDBa"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 md:w-full md:gap-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-            >
-              <Heart className="size-3.5 text-rose-500 transition-transform duration-200 group-hover:scale-110" />
-              Donate
-              <ArrowUpRight className="ml-auto size-3 opacity-60" />
-            </a>
-          </div>
-
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-sidebar-border/60 px-2 pt-2 pb-0.5 text-[10.5px] text-muted-foreground/70">
-            <span className="truncate">Built by {BUILDER}</span>
-            <span className="shrink-0 font-mono">v{APP_VERSION}</span>
-          </div>
-        </div>
-      </aside>
-
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-1 px-2 sm:px-3">
+      {/* Top bar: one solid panel, network logos at the left and actions at the right. */}
+      <header className="z-20 shrink-0 px-2 pt-2 sm:px-3 sm:pt-3">
+        <div className="solid-3d-panel flex items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 lg:min-h-14">
           <NavToggle
             open={mobileSidebar}
             label="Open sidebar"
             onClick={() => setMobileSidebar(true)}
             className="md:hidden"
           />
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((open) => !open)}
+            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            aria-expanded={sidebarOpen}
+            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            className={cn(CHIP_BUTTON, "hidden md:inline-flex")}
+          >
+            <PanelLeft className="size-4" strokeWidth={1.9} />
+          </button>
 
-          {!sidebarOpen && (
-            <>
-              <NavToggle
-                open={false}
-                label="Open sidebar"
-                onClick={() => setSidebarOpen(true)}
-                className="hidden md:grid"
-              />
-              <button
-                onClick={newChat}
-                aria-label="New chat"
-                className="hidden size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent md:grid"
+          <nav
+            aria-label="math_class:network"
+            className="flex min-w-0 items-center gap-1 sm:gap-1.5"
+          >
+            {NETWORK_SITES.map(({ id, label, href, logo }) => (
+              <a
+                key={id}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={label}
+                title={label}
+                className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#18181b] ring-1 ring-white/10 transition duration-150 hover:ring-white/30 hover:brightness-110 active:scale-95 sm:size-8"
               >
-                <SquarePen className="size-5" />
-              </button>
-            </>
-          )}
+                <img src={logo} alt="" draggable={false} className="size-full object-cover" />
+              </a>
+            ))}
+          </nav>
 
-          <label className="relative ml-1 flex min-w-0 max-w-[62%] cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 transition-colors hover:bg-accent">
-            <span className="truncate text-[14.5px] font-medium">{modelLabel}</span>
-            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-            <select
-              value={model}
-              onChange={(event) => {
-                haptic("select");
-                setModel(event.target.value);
-              }}
-              aria-label="Model"
-              className="absolute inset-0 cursor-pointer opacity-0"
-            >
-              {!models.some((option) => option.id === model) && (
-                <option value={model}>{model}</option>
-              )}
-              {models.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                  {option.note ? ` — ${option.note}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span className="ml-1 hidden truncate font-mono text-[12px] font-semibold tracking-tight text-zinc-300 lg:inline">
+            math_class:ai
+          </span>
 
-          <div className="ml-auto flex items-center gap-1">
-            <button
-              onClick={newChat}
-              aria-label="New chat"
-              className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent md:hidden"
-            >
-              <SquarePen className="size-5" />
-            </button>
-          </div>
-        </header>
-
-        {!activeChat ? (
-          <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
-              onClick={shufflePresets}
-              aria-label="Shuffle suggestions"
-              title="Shuffle suggestions"
-              className="group/shuffle absolute right-3 top-3 grid size-9 place-items-center rounded-full text-muted-foreground/50 transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground sm:right-5 sm:top-5"
+              onClick={() => {
+                haptic("tap");
+                setSearchOpen(true);
+              }}
+              aria-label="Search this site"
+              title="Search this site"
+              className={cn(CHIP_BUTTON, "hidden sm:inline-flex")}
             >
-              <Shuffle
-                className="size-4 transition-transform duration-300 group-hover/shuffle:rotate-180"
-                strokeWidth={1.8}
-              />
+              <Search className="size-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptic("tap");
+                setSettingsOpen(true);
+              }}
+              aria-label="Settings"
+              title="Settings"
+              className={CHIP_BUTTON}
+            >
+              <Settings2 className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={newChat}
+              aria-label="New chat"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98] sm:h-9 sm:px-3.5"
+            >
+              <SquarePen className="size-4" />
+              <span className="hidden sm:inline">New chat</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
-            <h1 className="text-center text-[26px] font-medium tracking-tight sm:text-[30px]">
-              What can I help with?
-            </h1>
-            <p className="mt-2 max-w-md text-center text-[13.5px] leading-relaxed text-muted-foreground">
-              Research the web, draft and explain, make charts, or attach an image with +.
-            </p>
+      <div className="flex min-h-0 flex-1 gap-2 p-2 sm:gap-3 sm:p-3">
+        {mobileSidebar && (
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm animate-in fade-in-0 md:hidden"
+            onClick={() => setMobileSidebar(false)}
+          />
+        )}
 
-            <div className="mt-6 w-full max-w-3xl">{composer}</div>
+        <aside
+          aria-label="Chats"
+          className={cn(
+            "fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[85vw] flex-col overflow-hidden rounded-r-2xl bg-sidebar transition-transform duration-200 ease-out md:static md:z-auto md:w-[248px] md:translate-x-0 md:rounded-2xl md:border md:border-[var(--hairline)] md:shadow-none",
+            mobileSidebar
+              ? "translate-x-0 shadow-[24px_0_60px_-12px_rgba(0,0,0,0.9)] md:shadow-none"
+              : "-translate-x-full",
+            sidebarOpen ? "md:flex" : "md:hidden",
+          )}
+        >
+          <div className="flex items-center justify-between px-3 pb-1 pt-3 md:hidden">
+            <span className="font-mono text-[11px] font-semibold tracking-tight text-zinc-300">
+              math_class:ai
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileSidebar(false)}
+              aria-label="Close sidebar"
+              className="grid size-7 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          <div className="h-2 max-md:hidden" />
 
-            {liveStep && (
-              <div
-                className="mt-3 flex w-full max-w-3xl items-center gap-2 px-2 text-[12px] text-muted-foreground"
-                aria-live="polite"
-              >
-                <Loader2 className="size-3 animate-spin" />
-                <span className="shimmer-text truncate">
-                  {liveStep.kind === "tool"
-                    ? `${liveStep.label}${liveStep.detail ? ` · ${liveStep.detail}` : ""}`
-                    : liveStep.label}
-                </span>
-              </div>
-            )}
+          <div className="px-2 pb-2">
+            <a
+              href="/upgrade"
+              aria-label="Upgrade"
+              onClick={() => {
+                haptic("tap");
+                setMobileSidebar(false);
+              }}
+              className="upgrade-pill flex h-9 items-center justify-center rounded-xl text-[12.5px] font-semibold"
+            >
+              <span className="relative">Get unlimited access</span>
+            </a>
+          </div>
 
-            <div className="mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
-              {presets.map((suggestion, index) => (
-                <button
-                  key={`${presetOffset}-${suggestion.title}`}
-                  onClick={() => void send(suggestion.prompt)}
-                  style={{ animationDelay: `${index * 70}ms` }}
-                  className={cn(
-                    "animate-in fade-in-0 fill-mode-both slide-in-from-bottom-1 items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[13px] text-muted-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent hover:text-foreground hover:shadow-sm",
-                    // Phones get three suggestions; the fourth is desktop-only.
-                    index === PRESET_COUNT - 1 ? "hidden sm:inline-flex" : "inline-flex",
-                  )}
-                >
-                  <suggestion.icon className="size-3.5" strokeWidth={1.9} />
-                  {suggestion.title}
-                </button>
-              ))}
-            </div>
+          <div className="px-2 pb-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSidebar(false);
+                newChat();
+              }}
+              className="flex h-9 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+            >
+              <SquarePen className="size-4" />
+              New Chat
+            </button>
+          </div>
 
-            <p className="mt-5 text-center text-[11.5px] text-muted-foreground/80">
-              AI can make mistakes. Check important info.
-            </p>
-
-            {error && (
-              <div className="mt-4 flex w-full max-w-3xl items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive">
-                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-                <span className="min-w-0 flex-1">{error}</span>
-                <button
-                  onClick={() => setError(null)}
-                  className="shrink-0 text-[11.5px] underline underline-offset-2"
-                >
-                  Dismiss
-                </button>
-              </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            {chats.length === 0 ? (
+              <p className="px-3 py-6 text-[13px] leading-relaxed text-muted-foreground">
+                No chats yet.
+              </p>
+            ) : (
+              <>
+                <div aria-hidden="true" className="mx-1 mb-1.5 h-px bg-white/[0.08]" />
+                <p className="px-2.5 pb-1 pt-1 text-[11px] font-medium text-muted-foreground">
+                  Chats
+                </p>
+                {chats.map((chat) => (
+                  <div
+                    key={chat.id}
+                    className={cn(
+                      "group mb-0.5 flex h-9 items-center rounded-xl pr-1 transition-colors",
+                      chat.id === activeId
+                        ? "bg-white text-zinc-950"
+                        : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
+                    )}
+                  >
+                    <button
+                      onClick={() => focusChat(chat.id)}
+                      aria-current={chat.id === activeId ? "page" : undefined}
+                      className={cn(
+                        "min-w-0 flex-1 truncate px-2.5 py-2 text-left text-xs",
+                        chat.id === activeId ? "font-semibold" : "font-medium",
+                      )}
+                    >
+                      {chat.title || "New chat"}
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          aria-label={`Actions for ${chat.title}`}
+                          className={cn(
+                            "grid size-6 shrink-0 place-items-center rounded-lg opacity-100 transition-opacity focus-visible:opacity-100 data-[state=open]:opacity-100 sm:opacity-0 sm:group-hover:opacity-100",
+                            chat.id === activeId
+                              ? "text-zinc-600 hover:bg-zinc-950/10 hover:text-zinc-950"
+                              : "text-zinc-400 hover:bg-white/10 hover:text-zinc-100",
+                          )}
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" sideOffset={4} className="w-44">
+                        <DropdownMenuItem onSelect={() => startRename(chat)}>
+                          <PenLine />
+                          Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void titleChat(chat, true)}>
+                          <Sparkles />
+                          Name with AI
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={() => deleteChat(chat.id)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 />
+                          Delete chat
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                ))}
+              </>
             )}
           </div>
-        ) : (
-          <>
-            <div className="relative min-h-0 flex-1">
-              <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
-                <div className="mx-auto w-full max-w-3xl space-y-7 px-4 py-6">
-                  {activeChat.messages.map((message, index) => (
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      running={busy && message.id === activeChat.messages.at(-1)?.id}
-                      canRegenerate={
-                        !busy &&
-                        message.role === "assistant" &&
-                        index === activeChat.messages.length - 1 &&
-                        activeChat.messages[index - 1]?.role === "user"
-                      }
-                      canEdit={!busy}
-                      onEdit={(text) => void editMessage(activeChat.id, message.id, text)}
-                      onRegenerate={() => void regenerate(activeChat.id, message.id)}
-                      onFeedback={(value) => setFeedback(activeChat.id, message.id, value)}
-                      onFollowUp={(text) => void send(text)}
-                      onAnswer={(questions, answers) =>
-                        answerQuestions(activeChat.id, message.id, questions, answers)
-                      }
-                    />
-                  ))}
-                  <div ref={endRef} className="h-2" />
+
+          <div className="border-t border-[var(--hairline)] p-2">
+            <div className="flex flex-col gap-0.5">
+              <button
+                onClick={() => {
+                  haptic("tap");
+                  setShareOpen(true);
+                  setMobileSidebar(false);
+                }}
+                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+              >
+                <Share2 className="size-4" />
+                Share
+              </button>
+              <button
+                onClick={() => {
+                  haptic("tap");
+                  setSettingsOpen(true);
+                  setMobileSidebar(false);
+                }}
+                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+              >
+                <Settings2 className="size-4" />
+                Settings
+              </button>
+              <button
+                onClick={() => setWelcomeOpen(true)}
+                className="flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+              >
+                <CircleHelp className="size-4" />
+                How it works
+              </button>
+              <a
+                href="https://fundrazr.com/62nDBa"
+                target="_blank"
+                rel="noreferrer noopener"
+                className="group flex h-8 w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+              >
+                <Heart className="size-4 text-rose-400 transition-transform duration-200 group-hover:scale-110" />
+                Donate
+                <ArrowUpRight className="ml-auto size-3 opacity-60" />
+              </a>
+            </div>
+
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[var(--hairline)] px-2.5 pt-2 pb-0.5 text-[11px] text-muted-foreground">
+              <span className="truncate">Built by {BUILDER}</span>
+              <span className="shrink-0 font-mono">v{APP_VERSION}</span>
+            </div>
+          </div>
+        </aside>
+
+        <main className="solid-3d-panel flex min-w-0 flex-1 flex-col overflow-hidden">
+          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--hairline)] px-2 sm:h-14 sm:px-3">
+            <label className="solid-3d-chip relative flex min-w-0 max-w-[70%] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-zinc-200 hover:text-white">
+              <span className="truncate text-[13px] font-semibold">{modelLabel}</span>
+              <ChevronDown className="size-3.5 shrink-0 text-zinc-400" />
+              <select
+                value={model}
+                onChange={(event) => {
+                  haptic("select");
+                  setModel(event.target.value);
+                }}
+                aria-label="Model"
+                className="absolute inset-0 cursor-pointer opacity-0"
+              >
+                {!models.some((option) => option.id === model) && (
+                  <option value={model}>{model}</option>
+                )}
+                {models.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                    {option.note ? ` — ${option.note}` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {activeChat && (
+              <span className="ml-auto hidden min-w-0 truncate pl-3 text-[12px] text-muted-foreground sm:block">
+                {activeChat.title || "New chat"}
+              </span>
+            )}
+          </header>
+
+          {!activeChat ? (
+            <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
+              <button
+                type="button"
+                onClick={shufflePresets}
+                aria-label="Shuffle suggestions"
+                title="Shuffle suggestions"
+                className="group/shuffle solid-3d-chip absolute right-3 top-3 grid size-9 place-items-center text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground sm:right-5 sm:top-5"
+              >
+                <Shuffle
+                  className="size-4 transition-transform duration-300 group-hover/shuffle:rotate-180"
+                  strokeWidth={1.8}
+                />
+              </button>
+
+              <h1 className="text-center text-[26px] font-semibold tracking-tight sm:text-[32px]">
+                What can I help with?
+              </h1>
+              <p className="mt-2 max-w-md text-center text-[13.5px] leading-relaxed text-muted-foreground">
+                Research the web, draft and explain, make charts, or attach an image with +.
+              </p>
+
+              <div className="mt-6 w-full max-w-3xl">{composer}</div>
+
+              {liveStep && (
+                <div
+                  className="mt-3 flex w-full max-w-3xl items-center gap-2 px-2 text-[12px] text-muted-foreground"
+                  aria-live="polite"
+                >
+                  <Loader2 className="size-3 animate-spin" />
+                  <span className="shimmer-text truncate">
+                    {liveStep.kind === "tool"
+                      ? `${liveStep.label}${liveStep.detail ? ` · ${liveStep.detail}` : ""}`
+                      : liveStep.label}
+                  </span>
                 </div>
+              )}
+
+              <div className="mt-4 flex max-w-3xl flex-wrap justify-center gap-2">
+                {presets.map((suggestion, index) => (
+                  <button
+                    key={`${presetOffset}-${suggestion.title}`}
+                    onClick={() => void send(suggestion.prompt)}
+                    style={{ animationDelay: `${index * 70}ms` }}
+                    className={cn(
+                      "solid-3d-card animate-in fade-in-0 fill-mode-both slide-in-from-bottom-1 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-zinc-400 hover:text-zinc-100",
+                      // Phones get three suggestions; the fourth is desktop-only.
+                      index === PRESET_COUNT - 1 ? "hidden sm:inline-flex" : "inline-flex",
+                    )}
+                  >
+                    <suggestion.icon className="size-3.5" strokeWidth={1.9} />
+                    {suggestion.title}
+                  </button>
+                ))}
               </div>
 
-              {showJump && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+              <p className="mt-5 text-center text-[11.5px] text-muted-foreground/80">
+                AI can make mistakes. Check important info.
+              </p>
+
+              {error && (
+                <div className="mt-4 flex w-full max-w-3xl items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive">
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="min-w-0 flex-1">{error}</span>
                   <button
-                    type="button"
-                    onClick={jumpToLatest}
-                    aria-label="Jump to latest message"
-                    className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-2.5 py-1.5 text-[11.5px] text-muted-foreground shadow-md backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
+                    onClick={() => setError(null)}
+                    className="shrink-0 text-[11.5px] underline underline-offset-2"
                   >
-                    <ArrowDown className="size-3.5" />
-                    Latest
+                    Dismiss
                   </button>
                 </div>
               )}
             </div>
-
-            <div className="shrink-0 bg-background">
-              <div className="mx-auto w-full max-w-3xl px-4 pb-3">
-                {liveStep && (
-                  <div
-                    className="mb-2 flex items-center gap-2 px-2 text-[12px] text-muted-foreground"
-                    aria-live="polite"
-                  >
-                    <Loader2 className="size-3 animate-spin" />
-                    <span className="shimmer-text truncate">
-                      {liveStep.kind === "tool"
-                        ? `${liveStep.label}${liveStep.detail ? ` · ${liveStep.detail}` : ""}`
-                        : liveStep.label}
-                    </span>
+          ) : (
+            <>
+              <div className="relative min-h-0 flex-1">
+                <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
+                  <div className="mx-auto w-full max-w-3xl space-y-7 px-4 py-6">
+                    {activeChat.messages.map((message, index) => (
+                      <MessageBubble
+                        key={message.id}
+                        message={message}
+                        running={busy && message.id === activeChat.messages.at(-1)?.id}
+                        canRegenerate={
+                          !busy &&
+                          message.role === "assistant" &&
+                          index === activeChat.messages.length - 1 &&
+                          activeChat.messages[index - 1]?.role === "user"
+                        }
+                        canEdit={!busy}
+                        onEdit={(text) => void editMessage(activeChat.id, message.id, text)}
+                        onRegenerate={() => void regenerate(activeChat.id, message.id)}
+                        onFeedback={(value) => setFeedback(activeChat.id, message.id, value)}
+                        onFollowUp={(text) => void send(text)}
+                        onAnswer={(questions, answers) =>
+                          answerQuestions(activeChat.id, message.id, questions, answers)
+                        }
+                      />
+                    ))}
+                    <div ref={endRef} className="h-2" />
                   </div>
-                )}
+                </div>
 
-                {composer}
-
-                <p className="mt-2 text-center text-[11px] text-muted-foreground/80">
-                  AI can make mistakes. Not medical advice.
-                </p>
-
-                {error && (
-                  <div className="mt-2 flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive">
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-                    <span className="min-w-0 flex-1">{error}</span>
+                {showJump && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
                     <button
-                      onClick={() => setError(null)}
-                      className="shrink-0 text-[11.5px] underline underline-offset-2"
+                      type="button"
+                      onClick={jumpToLatest}
+                      aria-label="Jump to latest message"
+                      className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11.5px] font-semibold text-primary-foreground shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors hover:bg-zinc-200 active:scale-[0.98]"
                     >
-                      Dismiss
+                      <ArrowDown className="size-3.5" />
+                      Latest
                     </button>
                   </div>
                 )}
               </div>
-            </div>
-          </>
-        )}
-      </main>
+
+              <div className="shrink-0">
+                <div className="mx-auto w-full max-w-3xl px-4 pb-3">
+                  {liveStep && (
+                    <div
+                      className="mb-2 flex items-center gap-2 px-2 text-[12px] text-muted-foreground"
+                      aria-live="polite"
+                    >
+                      <Loader2 className="size-3 animate-spin" />
+                      <span className="shimmer-text truncate">
+                        {liveStep.kind === "tool"
+                          ? `${liveStep.label}${liveStep.detail ? ` · ${liveStep.detail}` : ""}`
+                          : liveStep.label}
+                      </span>
+                    </div>
+                  )}
+
+                  {composer}
+
+                  <p className="mt-2 text-center text-[11px] text-muted-foreground/80">
+                    AI can make mistakes. Not medical advice.
+                  </p>
+
+                  {error && (
+                    <div className="mt-2 flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1">{error}</span>
+                      <button
+                        onClick={() => setError(null)}
+                        className="shrink-0 text-[11.5px] underline underline-offset-2"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
     </div>
   );
 }
@@ -2342,21 +2423,21 @@ function NavToggle({
       aria-expanded={open}
       title={label}
       className={cn(
-        "group grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]",
+        "solid-3d-chip group grid size-8 shrink-0 place-items-center text-zinc-300 hover:text-white",
         className,
       )}
     >
-      <span className="relative block h-3 w-[18px]">
+      <span className="relative block h-3 w-[16px]">
         <span
           className={cn(
             "absolute left-0 top-0 h-[1.6px] rounded-full bg-current transition-all duration-300 ease-out",
-            open ? "w-[18px] translate-y-[4.6px] rotate-45" : "w-[18px]",
+            open ? "w-[16px] translate-y-[4.6px] rotate-45" : "w-[16px]",
           )}
         />
         <span
           className={cn(
             "absolute left-0 top-[9px] h-[1.6px] rounded-full bg-current transition-all duration-300 ease-out",
-            open ? "w-[18px] -translate-y-[4.6px] -rotate-45" : "w-[11px] group-hover:w-[15px]",
+            open ? "w-[16px] -translate-y-[4.6px] -rotate-45" : "w-[10px] group-hover:w-[14px]",
           )}
         />
       </span>

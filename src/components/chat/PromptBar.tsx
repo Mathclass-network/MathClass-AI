@@ -241,9 +241,12 @@ export default function PromptBar({
   return (
     <div
       ref={rootRef}
-      className={cn("prompt-bar-glow relative w-full rounded-[24px] bg-muted p-[2px]", className)}
+      className={cn(
+        "prompt-bar-glow relative w-full rounded-[18px] bg-[var(--hairline-strong)] p-px",
+        className,
+      )}
     >
-      <div className="rounded-[22px] bg-muted p-4 pb-3 sm:p-5 sm:pb-4">
+      <div className="rounded-[17px] bg-[var(--surface)] p-4 pb-3 shadow-[var(--shadow-composer)] sm:p-5 sm:pb-4">
         <div className="relative mb-6">
           <textarea
             ref={fieldRef}
