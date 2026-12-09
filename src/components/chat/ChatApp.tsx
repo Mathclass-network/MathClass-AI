@@ -48,6 +48,7 @@ import { usePostHog } from "posthog-js/react";
 import { AdGate } from "@/components/chat/AdGate";
 import { AgentTrace } from "@/components/chat/AgentTrace";
 import { ChatChart } from "@/components/chat/ChatChart";
+import { ContinueGate } from "@/components/chat/ContinueGate";
 import { OnboardingDialog } from "@/components/chat/OnboardingDialog";
 import PromptBar from "@/components/chat/PromptBar";
 import { RenameDialog } from "@/components/chat/RenameDialog";
@@ -153,6 +154,7 @@ import {
   type PuterAccount,
 } from "@/lib/puter-sync";
 import { useSteadyReveal } from "@/lib/useSteadyReveal";
+import { useContinueGate } from "@/lib/useContinueGate";
 
 const TONE_KEY = "chat-studio:tone";
 const MODEL_KEY = "chat-studio:model";
@@ -391,6 +393,8 @@ function errorText(error: unknown): string {
 
 export function ChatApp({ initialChatId = null }: { initialChatId?: string | null } = {}) {
   const posthog = usePostHog();
+  /** The timed "Continue to chat" popup, also behind every second send. */
+  const gate = useContinueGate();
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -669,6 +673,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     setImage(null);
     stickRef.current = true;
   }, []);
+
+  /** Every second click of a new chat button waits behind the popup. */
+  const requestNewChat = useCallback(() => {
+    gate.request(newChat);
+  }, [gate, newChat]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -1591,7 +1600,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     <PromptBar
       value={input}
       onChange={setInput}
-      onSubmit={(text) => void send(text)}
+      onSubmit={(text) => gate.request(() => void send(text))}
       onStop={() => {
         haptic("tap");
         abortRef.current?.abort();
@@ -1613,7 +1622,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       onPickImage={(file) => void pickImage(file)}
       onRemoveImage={() => setImage(null)}
       placeholder="Ask anything"
-      onNewChat={newChat}
+      onNewChat={requestNewChat}
       onOpenSettings={() => setSettingsOpen(true)}
       textareaRef={textareaRef}
       dropUp={!!activeChat}
@@ -1680,6 +1689,12 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           if (!next) setRenamingChat(null);
         }}
         onSave={commitRename}
+      />
+
+      <ContinueGate
+        open={gate.open}
+        onContinue={gate.accept}
+        onDismiss={gate.dismiss}
       />
 
       {/* Top bar: one solid panel, network logos at the left and actions at the right. */}
@@ -1796,7 +1811,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               type="button"
               onClick={() => {
                 setMobileSidebar(false);
-                newChat();
+                requestNewChat();
               }}
               aria-label="New chat"
               title="New chat"
@@ -1873,7 +1888,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 type="button"
                 onClick={() => {
                   setMobileSidebar(false);
-                  newChat();
+                  requestNewChat();
                 }}
                 className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98]"
               >
