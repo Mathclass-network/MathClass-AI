@@ -228,6 +228,43 @@ const PRESETS = [
 const PRESET_COUNT = 4;
 const PRESET_KEY = "chat-studio:preset-offset";
 
+const WELCOME_KEY = "chat-studio:welcome-line";
+
+// The empty screen greets you differently every time. Rude on the surface,
+// helpful underneath, like the assistant itself.
+const WELCOME_LINES = [
+  "what do you want now?",
+  "oh, it's you again",
+  "i ain't gonna help",
+  "do your own work",
+  "why are you back?",
+  "make it quick",
+  "not you again",
+  "i was asleep. this better be good",
+  "you again?",
+  "go on then, ask",
+  "fine. what.",
+  "i'm not even getting paid for this",
+  "back so soon?",
+  "let's get this over with",
+  "ask nicely",
+  "i have literally no idea what i'm doing",
+] as const;
+
+/** A random line that is never the same one twice in a row. */
+function pickWelcomeLine(): string {
+  const random = () => Math.floor(Math.random() * WELCOME_LINES.length);
+  try {
+    const last = Number(localStorage.getItem(WELCOME_KEY));
+    let index = random();
+    if (Number.isFinite(last) && index === last) index = (index + 1) % WELCOME_LINES.length;
+    localStorage.setItem(WELCOME_KEY, String(index));
+    return WELCOME_LINES[index]!;
+  } catch {
+    return WELCOME_LINES[random()]!;
+  }
+}
+
 const MAX_TOOL_ROUNDS = 6;
 
 // The math_class network, shown as round logo buttons at the top left exactly
@@ -418,6 +455,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [hydrated, setHydrated] = useState(false);
+  const [welcome, setWelcome] = useState<string>(WELCOME_LINES[0]);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -467,6 +505,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const storedModes = loadModes();
     setModes(storedModes);
     setHydrated(true);
+    setWelcome(pickWelcomeLine());
     try {
       const saved = Number(localStorage.getItem(PRESET_KEY));
       const offset = Number.isFinite(saved) ? Math.abs(saved) % PRESETS.length : 0;
@@ -660,6 +699,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     setError(null);
     setInput("");
     setImage(null);
+    setWelcome(pickWelcomeLine());
     stickRef.current = true;
   }, []);
 
@@ -2011,7 +2051,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           {!activeChat ? (
             <div className="view-in relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
               <h1 className="text-center text-[26px] font-semibold tracking-tight sm:text-[32px]">
-                What can I help with?
+                {welcome}
               </h1>
               <div className="mt-6 w-full max-w-3xl">{composer}</div>
 

@@ -1,13 +1,13 @@
 /**
  * Image creation for the assistant.
  *
- * The chat already runs on a free Puter guest session, so images come from the
- * same session with `puter.ai.txt2img`. The result is stored as a data URL when
- * the browser can read it back, so the picture survives a reload with the rest
- * of the transcript. When that is not possible the temporary URL is used.
+ * The keyless Pollinations service is tried first, so a visitor can make a
+ * picture without a Puter account, an API key or any sign-in. If that service
+ * is down, Puter's free guest session is the fallback.
  *
- * If Puter's image service is unavailable, a keyless image URL is returned as a
- * fallback rather than failing the whole turn.
+ * A picture is re-encoded into the transcript (a bounded WebP data URL) when
+ * the browser can read it back, so it survives a reload with the rest of the
+ * chat. When that is not possible, the image URL is used directly.
  */
 
 import { prepareImage } from "@/lib/image";
@@ -42,6 +42,14 @@ export const imageTools: ToolSpec[] = [
 
 const RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 
+const RATIO_SIZE: Record<string, { width: number; height: number }> = {
+  "1:1": { width: 1024, height: 1024 },
+  "16:9": { width: 1280, height: 720 },
+  "9:16": { width: 720, height: 1280 },
+  "4:3": { width: 1024, height: 768 },
+  "3:4": { width: 768, height: 1024 },
+};
+
 export function isImageTool(name: string): boolean {
   return name === "create_image";
 }
@@ -71,10 +79,40 @@ async function persist(src: string): Promise<string> {
   }
 }
 
-/** Keyless fallback so a Puter image outage still gives the user a picture. */
-function freeImageUrl(prompt: string): string {
+/** Keyless image URL: no account, no key, no token. */
+function freeImageUrl(prompt: string, ratio: string): string {
+  const { width, height } = RATIO_SIZE[ratio] ?? RATIO_SIZE["1:1"]!;
   const seed = Math.floor(Math.random() * 1_000_000);
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+  const query = new URLSearchParams({
+    width: String(width),
+    height: String(height),
+    nologo: "true",
+    seed: String(seed),
+  });
+  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${query.toString()}`;
+}
+
+/** The account-free path. Returns null when the service did not answer. */
+async function fromFreeService(prompt: string, ratio: string): Promise<GeneratedImage | null> {
+  const url = freeImageUrl(prompt, ratio);
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.warn("[image] Free image service returned", response.status);
+      return null;
+    }
+    const blob = await response.blob();
+    if (!blob.type.startsWith("image/")) return null;
+    try {
+      const file = new File([blob], "generated-image", { type: blob.type });
+      return { ok: true, url: await prepareImage(file) };
+    } catch {
+      return { ok: true, url };
+    }
+  } catch (error) {
+    console.warn("[image] Free image service fetch failed:", error);
+    return null;
+  }
 }
 
 function sourceOf(image: unknown): string {
@@ -93,16 +131,27 @@ function sourceOf(image: unknown): string {
 /** One image for the chat. Never throws: the caller reports the error text. */
 export async function generateImage(prompt: string, aspectRatio: string): Promise<GeneratedImage> {
   const ratio = RATIOS.has(aspectRatio) ? aspectRatio : "1:1";
+
+  const free = await fromFreeService(prompt, ratio);
+  if (free) return free;
+
+  // Fallback only: this path may create a Puter guest session.
   try {
     const puter = await loadPuter();
     await ensureGuest(puter);
     if (typeof puter.ai.txt2img === "function") {
-      const image = await puter.ai.txt2img(prompt, { aspect_ratio: ratio });
+      const { width, height } = RATIO_SIZE[ratio]!;
+      const image = await puter.ai.txt2img(prompt, { width, height });
       const src = sourceOf(image);
       if (src) return { ok: true, url: await persist(src) };
     }
   } catch (error) {
     console.warn("[image] Puter image generation failed:", error);
   }
-  return { ok: true, url: freeImageUrl(prompt) };
+
+  return {
+    ok: false,
+    error:
+      "Couldn't make that image. The free image service is busy and Puter didn't answer. Try again in a moment.",
+  };
 }

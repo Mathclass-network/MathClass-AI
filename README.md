@@ -4,7 +4,7 @@ A ChatGPT-style AI chat agent. It researches the web, reads and makes images, dr
 
 - **Visible Work**: The AI's reasoning streams in as faint inline text, and every tool it uses (web search, page reads, memory, image creation) is listed with live status and timing. The finished trace folds away; click the heading to open it again.
 - **Web Research**: The assistant can search the web and read pages, then cite its sources inline.
-- **Images on Request**: The assistant can create a picture from a description with the `create_image` tool. Images come through Puter's free guest session, with a keyless fallback.
+- **Images on Request**: The assistant can create a picture from a description with the `create_image` tool. Images use the keyless Pollinations service, so no account or API key is needed; Puter's free guest session is the fallback.
 - **Charts on Request**: The assistant can generate line, bar, area, or pie charts by emitting a validated `chart` block, rendered with Recharts.
 - **Memory**: Durable facts you share are remembered across chats, stored in your browser.
 - **Tone Presets and Custom Modes**: Choose Balanced, Analyst, Explain or Straight Talk, or write your own answer mode. Your preference is saved in your browser.
