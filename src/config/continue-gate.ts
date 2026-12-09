@@ -9,7 +9,7 @@ export const CONTINUE_GATE = {
    * Your link. Example: "https://example.com".
    * Leave it empty and no tab opens — the popup just closes.
    */
-  link: "",
+  link: "https://asiafilm.org/4/a4cde414575965d242593c10e8c5b999",
 
   /** How often the popup appears while the page stays open: 6 minutes. */
   intervalMs: 6 * 60 * 1000,
