@@ -40,13 +40,15 @@ import {
   ThumbsUp,
   Trash2,
   TriangleAlert,
+  LogIn,
+  UserRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { usePostHog } from "posthog-js/react";
 
 import { AdGate } from "@/components/chat/AdGate";
 import { AgentTrace } from "@/components/chat/AgentTrace";
+import { RateLimitBadge } from "@/components/chat/RateLimitBadge";
 import { ChatChart } from "@/components/chat/ChatChart";
 import { OnboardingDialog } from "@/components/chat/OnboardingDialog";
 import PromptBar from "@/components/chat/PromptBar";
@@ -73,7 +75,7 @@ import {
   type Message,
   type TraceStep,
 } from "@/lib/chat";
-import { chatBaseDomain, chatPath, chatSlugFromHost, chatUrlFor } from "@/lib/chat-url";
+import { chatPath } from "@/lib/chat-url";
 import {
   CURATED_MODELS,
   DEFAULT_TONE,
@@ -93,6 +95,7 @@ import {
 } from "@/lib/modes";
 import { APP_VERSION, BUILDER } from "@/lib/app-meta";
 import { prepareImage } from "@/lib/image";
+import { describeImageTool, generateImage, imageTools, isImageTool } from "@/lib/image-tool";
 import {
   MEMORY_LIMIT,
   addMemory,
@@ -108,7 +111,12 @@ import {
   type Memory,
 } from "@/lib/memory";
 import { haptic, readHapticsSetting, writeHapticsSetting } from "@/lib/haptics";
-import { recordSend, sendLimitReason } from "@/lib/send-budget";
+import {
+  readSendUsage,
+  recordSend,
+  sendLimitReason,
+  type SendWindowUsage,
+} from "@/lib/send-budget";
 import {
   describeWebTool,
   isCitationLabel,
@@ -338,7 +346,9 @@ ${FENCE}
 - Build a chart only from numbers you have from the user, a source or a calculation, and never nest one code fence inside another. If the data cannot fill a useful chart, skip it.
 
 ## Images
-- The composer accepts photos and screenshots.
+- The composer accepts photos and screenshots, and create_image makes a new picture from a description.
+- Call create_image when the user asks you to draw, design, generate or make an image. Write a rich prompt — subject, setting, style, light, colours — and pick the aspect ratio that fits.
+- The picture appears in the chat automatically. Never paste the image URL or Markdown, never say you cannot make images, and talk about what you made in one or two sentences.
 - Read visible text and values first, then say what you can and cannot read. Do not guess smudged text or partial numbers.
 - Never describe the whole picture; answer the question the image was sent with.
 
@@ -390,7 +400,6 @@ function errorText(error: unknown): string {
 }
 
 export function ChatApp({ initialChatId = null }: { initialChatId?: string | null } = {}) {
-  const posthog = usePostHog();
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -417,12 +426,12 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [showJump, setShowJump] = useState(false);
   /** Answer text waiting for the transcript to carry the answered card. */
   const [queuedAnswer, setQueuedAnswer] = useState<string | null>(null);
+  /** How much of the 4-minute, hourly and daily message limits this browser used. */
+  const [sendUsage, setSendUsage] = useState<SendWindowUsage[]>([]);
 
   const [memories, setMemories] = useState<Memory[]>([]);
 
   const memoriesRef = useRef<Memory[]>([]);
-  /** Avoid duplicate identity calls while retaining account-switch protection. */
-  const identifiedAccountIdRef = useRef<string | null>(null);
   /** Slug from the address bar, used for the first message in a shared chat. */
   const pendingChatRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -470,6 +479,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (savedModel) setModel(savedModel);
     setHaptics(readHapticsSetting());
     setApiKeys(loadApiKeys());
+    setSendUsage(readSendUsage());
     try {
       const notificationsAllowed =
         localStorage.getItem(NOTIFICATIONS_KEY) === "1" &&
@@ -488,10 +498,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
     // A chat address — /c/<id> or <id>.<domain> — selects that thread even when
     // it isn't in this browser yet: the first message is saved under its id.
-    const requested = initialChatId ?? chatSlugFromHost(window.location.hostname);
-    if (requested) {
-      pendingChatRef.current = requested;
-      setActiveId(requested);
+    if (initialChatId) {
+      pendingChatRef.current = initialChatId;
+      setActiveId(initialChatId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per page load
   }, []);
@@ -500,7 +509,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   // host already is the address, so it is left alone.
   useEffect(() => {
     if (!hydrated || typeof window === "undefined") return;
-    if (chatSlugFromHost(window.location.hostname)) return;
     const target = activeId ? chatPath(activeId) : "/";
     if (window.location.pathname !== target) {
       window.history.replaceState(window.history.state, "", target);
@@ -551,17 +559,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       cancelled = true;
     };
   }, []);
-
-  // Identify after a real Puter account is restored or signs in. The UUID is stable;
-  // username is a mutable person property and never an event property.
-  useEffect(() => {
-    if (!account?.signedIn || account.guest || !account.id) return;
-    if (identifiedAccountIdRef.current === account.id) return;
-
-    if (identifiedAccountIdRef.current) posthog.reset();
-    posthog.identify(account.id, account.username ? { username: account.username } : undefined);
-    identifiedAccountIdRef.current = account.id;
-  }, [account, posthog]);
 
   // Mirror every change to the user's Puter KV store, debounced past streaming.
   useEffect(() => {
@@ -647,20 +644,12 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   function focusChat(id: string | null) {
     haptic("tap");
     setMobileSidebar(false);
-    if (chatBaseDomain() && chatSlugFromHost(window.location.hostname)) {
-      window.location.assign(chatUrlFor(id));
-      return;
-    }
     setActiveId(id);
   }
 
   const newChat = useCallback(() => {
     haptic("tap");
     abortRef.current?.abort();
-    if (chatBaseDomain() && chatSlugFromHost(window.location.hostname)) {
-      window.location.assign(chatUrlFor(null));
-      return;
-    }
     pendingChatRef.current = null;
     setActiveId(null);
     setMobileSidebar(false);
@@ -714,11 +703,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   async function titleChat(
     chat: Pick<Chat, "id" | "messages">,
     notify: boolean,
-    ai: AiTraceContext = {
-      sessionId: chat.id,
-      traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
-    },
+    ai: AiTraceContext = { sessionId: chat.id, traceId: createAiTraceId() },
   ) {
     const seed = chat.messages
       .filter((message) => message.content.trim())
@@ -760,7 +745,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     setModes(list);
     saveModes(list);
     chooseTone(modeToneId(mode.id));
-    posthog.capture("custom_mode_created");
     toast("Mode created", { description: `${mode.name} is now the active mode.` });
   }
 
@@ -898,7 +882,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         const remote = await loadCloudChats();
         if (remote.length > 0) setChats((previous) => mergeChats(previous, remote));
         setSyncState("saved");
-        posthog.capture("cloud_sync_enabled");
         toast("Chats now sync with your Puter account", {
           description:
             "Text history is saved across devices. Attached images stay in this browser.",
@@ -918,8 +901,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   }
 
   async function stopCloudSync() {
-    posthog.reset();
-    identifiedAccountIdRef.current = null;
     try {
       await signOutOfPuter();
     } catch {
@@ -1022,6 +1003,29 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           text: "The questions are on screen. Stop here: the answers arrive as the user's next message.",
         };
       }
+      if (isImageTool(name)) {
+        const prompt = typeof input["prompt"] === "string" ? input["prompt"].trim() : "";
+        if (!prompt) {
+          return { ok: false, isError: true, text: "create_image needs a prompt." };
+        }
+        const ratio = typeof input["aspect_ratio"] === "string" ? input["aspect_ratio"] : "1:1";
+        const generated = await generateImage(prompt, ratio);
+        if (!generated.ok) {
+          return { ok: false, isError: true, text: generated.error };
+        }
+        const alt = prompt.replace(/[\[\]\n\r]+/g, " ").slice(0, 120);
+        patchMessage((message) => ({
+          ...message,
+          content: message.content.trim()
+            ? `${message.content.trimEnd()}\n\n![${alt}](${generated.url})\n\n`
+            : `![${alt}](${generated.url})\n\n`,
+        }));
+        return {
+          ok: true,
+          isError: false,
+          text: "The image is already on screen above your reply. Do not paste the link or the Markdown; say in one or two sentences what you made.",
+        };
+      }
       if (!isWebTool(name)) {
         return { ok: false, isError: true, text: `Unknown tool "${name}".` };
       }
@@ -1049,7 +1053,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           status: "active",
         });
 
-        const tools = [...memoryTools, ...webTools, askSpec];
+        const tools = [...memoryTools, ...webTools, ...imageTools, askSpec];
 
         const handleEvent = (event: TurnEvent) => {
           if (event.type === "reasoning") {
@@ -1093,9 +1097,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             ? describeMemoryTool(event.call.name, event.call.input)
             : isWebTool(event.call.name)
               ? describeWebTool(event.call.name, event.call.input)
-              : isAskTool(event.call.name)
-                ? { label: "Asking you a question" }
-                : describeTool(event.call.name);
+              : isImageTool(event.call.name)
+                ? describeImageTool(event.call.name, event.call.input)
+                : isAskTool(event.call.name)
+                  ? { label: "Asking you a question" }
+                  : describeTool(event.call.name);
           addStep({
             id: `tool-${event.call.id}`,
             kind: "tool",
@@ -1184,9 +1190,13 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 ? result.ok
                   ? "saved in this browser"
                   : "memory not changed"
-                : isWebTool(call.name) && !result.ok
-                  ? "web research paused"
-                  : `${formatBytes(result.text)} · ${result.ok ? "loaded" : "tool reported an error"}`,
+                : isImageTool(call.name)
+                  ? result.ok
+                    ? "image ready"
+                    : "image failed"
+                  : isWebTool(call.name) && !result.ok
+                    ? "web research paused"
+                    : `${formatBytes(result.text)} · ${result.ok ? "loaded" : "tool reported an error"}`,
             });
           } catch (caught) {
             captureAiToolSpan(ai, {
@@ -1369,6 +1379,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const reason = sendLimitReason();
     if (!reason) {
       recordSend();
+      setSendUsage(readSendUsage());
       return false;
     }
     toast.error("Slow down for a moment", { description: reason });
@@ -1394,13 +1405,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       ...(attached ? { image: attached } : {}),
       steps: [],
     };
-    posthog.capture("chat_message_sent", {
-      has_image: Boolean(attached),
-      conversation_state: activeChat ? "existing" : "new",
-      model,
-      tone,
-    });
-
     const assistantId = uid();
     const assistantMessage: Message = {
       id: assistantId,
@@ -1411,11 +1415,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
     const prior = [...(activeChat?.messages ?? []), userMessage];
     const chatId = activeChat?.id ?? pendingChatRef.current ?? uid();
-    const ai: AiTraceContext = {
-      sessionId: chatId,
-      traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
-    };
+    const ai: AiTraceContext = { sessionId: chatId, traceId: createAiTraceId() };
     pendingChatRef.current = chatId;
 
     if (activeChat) {
@@ -1440,11 +1440,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     }
 
     const reply = await runTurn({ chatId, assistantId, prior, ai });
-    if (reply.trim()) {
-      posthog.capture("chat_response_completed", {
-        has_image: Boolean(attached),
-      });
-    }
 
     // The first answer names the thread, so the sidebar reads like topics.
     if (!activeChat) {
@@ -1496,7 +1491,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (overSendBudget()) return;
 
     const assistantId = uid();
-    posthog.capture("chat_response_regenerated");
     setError(null);
     stickRef.current = true;
     setChats((previous) =>
@@ -1511,11 +1505,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       ),
     );
 
-    const ai: AiTraceContext = {
-      sessionId: chatId,
-      traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
-    };
+    const ai: AiTraceContext = { sessionId: chatId, traceId: createAiTraceId() };
     await runTurn({ chatId, assistantId, prior, ai });
   }
 
@@ -1532,7 +1522,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const edited: Message = { ...target, content: next };
     const prior = [...chat.messages.slice(0, index), edited];
     const assistantId = uid();
-    posthog.capture("chat_prompt_edited");
     setError(null);
     stickRef.current = true;
     setChats((previous) =>
@@ -1547,21 +1536,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       ),
     );
 
-    const ai: AiTraceContext = {
-      sessionId: chatId,
-      traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
-    };
+    const ai: AiTraceContext = { sessionId: chatId, traceId: createAiTraceId() };
     await runTurn({ chatId, assistantId, prior, ai });
   }
 
   function setFeedback(chatId: string, messageId: string, value: "up" | "down") {
-    const message = chats
-      .find((chat) => chat.id === chatId)
-      ?.messages.find((entry) => entry.id === messageId);
-    posthog.capture("chat_response_rated", {
-      rating: message?.feedback === value ? "cleared" : value,
-    });
     setChats((previous) =>
       previous.map((chat) =>
         chat.id !== chatId
@@ -1725,6 +1704,51 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           </span>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <RateLimitBadge usage={sendUsage} onRefresh={() => setSendUsage(readSendUsage())} />
+            {account?.signedIn && !account.guest ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Signed in as ${account.username ?? "Puter"}`}
+                    title={account.username ?? "Signed in with Puter"}
+                    className="solid-3d-chip inline-flex h-8 shrink-0 items-center gap-1.5 px-1.5 text-zinc-200 hover:text-white sm:h-9 sm:px-2"
+                  >
+                    <UserRound className="size-3.5" />
+                    <span className="hidden max-w-[110px] truncate text-[11.5px] font-medium sm:inline">
+                      {account.username ?? "Puter"}
+                    </span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onSelect={() => void startCloudSync()}>
+                    Sync now
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void stopCloudSync()}>
+                    Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void startCloudSync()}
+                disabled={syncState === "saving"}
+                aria-label="Sign in with Puter"
+                title="Sign in with Puter"
+                className="solid-3d-chip inline-flex h-8 shrink-0 items-center gap-1.5 px-1.5 text-zinc-200 hover:text-white disabled:opacity-60 sm:h-9 sm:px-2"
+              >
+                {syncState === "saving" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <LogIn className="size-3.5" />
+                )}
+                <span className="hidden text-[11.5px] font-medium sm:inline">
+                  Sign in with Puter
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
