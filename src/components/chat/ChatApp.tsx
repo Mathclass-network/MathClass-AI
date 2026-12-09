@@ -81,6 +81,7 @@ import {
   CURATED_MODELS,
   DEFAULT_TONE,
   mergeModels,
+  modelFallbacks,
   pickVisionModel,
   type ModelOption,
 } from "@/lib/models";
@@ -266,6 +267,8 @@ function pickWelcomeLine(): string {
 }
 
 const MAX_TOOL_ROUNDS = 6;
+/** Tool calls one answer may spend, across every tool. */
+const TOOL_CALL_LIMIT = 8;
 
 // The math_class network, shown as round logo buttons at the top left exactly
 // as on math_games, so moving between the sites feels like one product.
@@ -485,7 +488,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const stickRef = useRef(true);
 
   const activeChat = chats.find((chat) => chat.id === activeId) ?? null;
-  const modelLabel = models.find((option) => option.id === model)?.label ?? model;
 
   // A different window of presets each load, so the empty state doesn't go stale.
   const presets = useMemo(
@@ -967,9 +969,12 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     /** History up to and including the user message being answered. */
     prior: Message[];
     ai: AiTraceContext;
-  }): Promise<string> {
+  }): Promise<{ text: string; ok: boolean; model: string }> {
     const { chatId, assistantId, prior, ai } = args;
     let streamed = "";
+    /** An image or question card counts as an answer even with no prose. */
+    let producedImage = false;
+    let failed = false;
 
     const patchMessage = (patch: (message: Message) => Message) => {
       setChats((previous) =>
@@ -1023,17 +1028,30 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
     // Wording varies per turn and per round; see thoughtPlan.
     const thoughts = thoughtPlan(MAX_TOOL_ROUNDS);
-    const fallback = models.find((option) => option.id !== model) ?? null;
+    /** Models that failed this turn; they are not tried again until the next message. */
+    const failedModels = new Set<string>();
+    const fallbacks = modelFallbacks(model, models);
+    const modelName = (id: string) => models.find((option) => option.id === id)?.label ?? id;
     /** The model answering this turn; a fallback sticks for the rest of it. */
     let activeModel = model;
     /** Questions waiting on the user; set by the ask_questions tool. */
     let pendingAsk: AskQuestion[] | null = null;
     /** Web lookups spent on this answer. The rolling window spans turns. */
     let webCalls = 0;
+    /** Tool calls this answer; memory, web, image and questions all count. */
+    let toolCalls = 0;
     const runToolCall = async (
       name: string,
       input: Record<string, unknown>,
     ): Promise<ToolResult> => {
+      if (toolCalls >= TOOL_CALL_LIMIT) {
+        return {
+          ok: false,
+          isError: true,
+          text: `Tool use is paused for this answer: the ${TOOL_CALL_LIMIT}-call budget is spent. Answer from what you already have.`,
+        };
+      }
+      toolCalls += 1;
       if (isMemoryTool(name)) return handleMemoryTool(name, input);
       if (isAskTool(name)) {
         const questions = parseQuestions(input);
@@ -1063,6 +1081,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           return { ok: false, isError: true, text: generated.error };
         }
         const alt = prompt.replace(/[\[\]\n\r]+/g, " ").slice(0, 120);
+        producedImage = true;
         patchMessage((message) => ({
           ...message,
           content: message.content.trim()
@@ -1170,7 +1189,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             model: candidate,
             signal: controller.signal,
             ai,
-            ...(tools.length > 0 && round < MAX_TOOL_ROUNDS - 1 ? { tools } : {}),
+            ...(tools.length > 0 && round < MAX_TOOL_ROUNDS - 1 && toolCalls < TOOL_CALL_LIMIT
+              ? { tools }
+              : {}),
             onEvent: (event) => {
               progress.events += 1;
               handleEvent(event);
@@ -1178,34 +1199,51 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           });
 
         let turn: TurnResult | null = null;
-        try {
-          turn = await attempt(activeModel);
-        } catch (caught) {
-          if (
-            controller.signal.aborted ||
-            isAbort(caught) ||
-            progress.events > 0 ||
-            !fallback ||
-            activeModel !== model
-          ) {
-            throw caught;
-          }
-          const switchId = `switch-${assistantId}-${round}`;
+        let lastError: unknown = null;
+        const candidates = [activeModel, ...fallbacks.map((option) => option.id)];
+
+        for (const candidate of candidates) {
+          if (controller.signal.aborted) break;
+          if (failedModels.has(candidate)) continue;
+
+          const switched = candidate !== activeModel;
+          const switchId = `switch-${assistantId}-${round}-${candidate}`;
           const switchStart = performance.now();
-          addStep({
-            id: switchId,
-            kind: "thinking",
-            label: `Switching to ${fallback.label}`,
-            status: "active",
-          });
-          toast(`Couldn't reach ${modelLabel}`, {
-            description: `Retrying this answer with ${fallback.label}.`,
-          });
+          if (switched) {
+            addStep({
+              id: switchId,
+              kind: "thinking",
+              label: `Switching to ${modelName(candidate)}`,
+              status: "active",
+            });
+          }
+
           progress.events = 0;
-          activeModel = fallback.id;
-          turn = await attempt(activeModel);
-          patchStep(switchId, { status: "done", ms: performance.now() - switchStart });
+          try {
+            turn = await attempt(candidate);
+            activeModel = candidate;
+            if (switched) {
+              patchStep(switchId, { status: "done", ms: performance.now() - switchStart });
+            }
+            break;
+          } catch (caught) {
+            if (controller.signal.aborted || isAbort(caught)) throw caught;
+            failedModels.add(candidate);
+            lastError = caught;
+            if (switched) {
+              patchStep(switchId, { status: "error", ms: performance.now() - switchStart });
+            }
+            // Words or tool calls are already on screen, so a second model
+            // would duplicate them. Fail the turn instead.
+            if (progress.events > 0) throw caught;
+            const next = candidates.find((id) => !failedModels.has(id));
+            if (!next) throw caught;
+            toast(`Couldn't reach ${modelName(candidate)}`, {
+              description: `Trying ${modelName(next)} instead.`,
+            });
+          }
         }
+        if (!turn) throw lastError ?? new Error("No model could answer.");
 
         if (controller.signal.aborted || !turn) break;
 
@@ -1347,6 +1385,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           ),
         }));
       } else {
+        failed = true;
         const message = errorText(caught);
         setError(message);
         patchMessage((existing) => ({
@@ -1402,7 +1441,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       }
     }
 
-    return streamed;
+    const ok =
+      !controller.signal.aborted &&
+      !failed &&
+      (streamed.trim().length > 0 || producedImage || pendingAsk !== null);
+    return { text: streamed, ok, model: activeModel };
   }
 
   async function pickImage(file: File) {
@@ -1422,24 +1465,27 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   }
 
   /** Local budget: stop a burst of sends before it reaches the model. */
-  function overSendBudget(): boolean {
+  function sendBudgetBlocked(): boolean {
     // A model running on the person's own key is their bill, not a shared one.
     if (keyForModel(model, apiKeys)) return false;
     const reason = sendLimitReason();
-    if (!reason) {
-      recordSend();
-      setSendUsage(readSendUsage());
-      return false;
-    }
+    if (!reason) return false;
     toast.error("Slow down for a moment", { description: reason });
     return true;
+  }
+
+  /** Only a finished answer spends one of the free messages. */
+  function countFreeSend(answeredModel: string) {
+    if (keyForModel(answeredModel, apiKeys)) return;
+    recordSend();
+    setSendUsage(readSendUsage());
   }
 
   async function send(raw: string) {
     const text = raw.trim();
     const attached = image;
     if ((!text && !attached) || busy) return;
-    if (overSendBudget()) return;
+    if (sendBudgetBlocked()) return;
 
     haptic("tap");
     setError(null);
@@ -1488,12 +1534,13 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       setActiveId(chatId);
     }
 
-    const reply = await runTurn({ chatId, assistantId, prior, ai });
+    const result = await runTurn({ chatId, assistantId, prior, ai });
+    if (result.ok) countFreeSend(result.model);
 
     // The first answer names the thread, so the sidebar reads like topics.
     if (!activeChat) {
       void titleChat(
-        { id: chatId, messages: [...prior, { ...assistantMessage, content: reply }] },
+        { id: chatId, messages: [...prior, { ...assistantMessage, content: result.text }] },
         false,
         ai,
       );
@@ -1537,7 +1584,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (index < 1) return;
     const prior = chat.messages.slice(0, index);
     if (prior[prior.length - 1]?.role !== "user") return;
-    if (overSendBudget()) return;
+    if (sendBudgetBlocked()) return;
 
     const assistantId = uid();
     setError(null);
@@ -1555,7 +1602,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     );
 
     const ai: AiTraceContext = { sessionId: chatId, traceId: createAiTraceId() };
-    await runTurn({ chatId, assistantId, prior, ai });
+    const result = await runTurn({ chatId, assistantId, prior, ai });
+    if (result.ok) countFreeSend(result.model);
   }
 
   async function editMessage(chatId: string, messageId: string, text: string) {
@@ -1566,7 +1614,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const index = chat.messages.findIndex((message) => message.id === messageId);
     const target = chat.messages[index];
     if (!target || target.role !== "user") return;
-    if (overSendBudget()) return;
+    if (sendBudgetBlocked()) return;
 
     const edited: Message = { ...target, content: next };
     const prior = [...chat.messages.slice(0, index), edited];
@@ -1586,7 +1634,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     );
 
     const ai: AiTraceContext = { sessionId: chatId, traceId: createAiTraceId() };
-    await runTurn({ chatId, assistantId, prior, ai });
+    const result = await runTurn({ chatId, assistantId, prior, ai });
+    if (result.ok) countFreeSend(result.model);
   }
 
   function setFeedback(chatId: string, messageId: string, value: "up" | "down") {
@@ -1714,7 +1763,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
       {/* Top bar: one solid panel, network logos at the left and actions at the right. */}
       <header className="z-20 shrink-0 px-2 pt-2 sm:px-3 sm:pt-3">
-        <div className="solid-3d-panel flex items-center gap-1.5 px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2 lg:min-h-14">
+        <div className="solid-3d-panel flex items-center gap-1 px-1.5 py-1.5 sm:gap-2 sm:px-3 sm:py-2 lg:min-h-14">
           <NavToggle
             open={mobileSidebar}
             label="Open sidebar"
@@ -1735,7 +1784,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
             >
               <img src="/icon.svg" alt="" draggable={false} className="size-full object-cover" />
             </a>
-            {NETWORK_SITES.map(({ id, label, href, logo }) => (
+            {NETWORK_SITES.map(({ id, label, href, logo }, index) => (
               <a
                 key={id}
                 href={href}
@@ -1743,7 +1792,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 rel="noreferrer"
                 aria-label={label}
                 title={label}
-                className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#18181b] ring-1 ring-white/10 transition duration-150 hover:ring-white/30 hover:brightness-110 active:scale-95 sm:size-8"
+                className={cn(
+                  "size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#18181b] ring-1 ring-white/10 transition duration-150 hover:ring-white/30 hover:brightness-110 active:scale-95 sm:size-8",
+                  // Phones keep the first two network logos; sm and up shows all.
+                  index >= 2 ? "hidden sm:flex" : "flex",
+                )}
               >
                 <img src={logo} alt="" draggable={false} className="size-full object-cover" />
               </a>
@@ -1828,7 +1881,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 gap-2 p-2 sm:gap-3 sm:p-3">
+      <div className="flex min-h-0 flex-1 gap-2 p-1.5 sm:gap-3 sm:p-3">
         {mobileSidebar && (
           <div
             aria-hidden="true"
@@ -1840,7 +1893,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         <aside
           aria-label="Chats"
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-[260px] max-w-[85vw] flex-col overflow-hidden rounded-r-2xl bg-sidebar transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:static md:z-auto md:flex md:shrink-0 md:translate-x-0 md:rounded-2xl md:border md:shadow-none md:transition-[width,opacity,margin,border-color]",
+            "fixed inset-y-0 left-0 z-40 flex w-[272px] max-w-[87vw] flex-col overflow-hidden rounded-r-2xl bg-sidebar pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:static md:z-auto md:flex md:shrink-0 md:translate-x-0 md:rounded-2xl md:border md:pb-0 md:shadow-none md:transition-[width,opacity,margin,border-color]",
             mobileSidebar
               ? "translate-x-0 shadow-[24px_0_60px_-12px_rgba(0,0,0,0.9)] md:shadow-none"
               : "-translate-x-full",
@@ -1907,8 +1960,8 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
           {/* Open panel: the collapse control and search live in this header. */}
           <div className={cn("flex min-h-0 flex-1 flex-col", !sidebarOpen && "md:hidden")}>
-            <div className="flex items-center justify-end gap-2 px-2.5 pb-1 pt-2.5">
-              <div className="flex shrink-0 items-center gap-0.5">
+            <div className="flex items-center justify-end gap-2 px-2.5 pb-1 pt-2">
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1917,9 +1970,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   }}
                   aria-label="Search chats"
                   title="Search chats"
-                  className="grid size-7 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                  className="grid size-9 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <Search className="size-3.5" />
+                  <Search className="size-4" />
                 </button>
                 <button
                   type="button"
@@ -1927,17 +1980,17 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   aria-label="Collapse sidebar"
                   aria-expanded={true}
                   title="Collapse sidebar"
-                  className="hidden size-7 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white md:grid"
+                  className="hidden size-9 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white md:grid"
                 >
-                  <PanelLeftClose className="size-3.5" strokeWidth={1.9} />
+                  <PanelLeftClose className="size-4" strokeWidth={1.9} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setMobileSidebar(false)}
                   aria-label="Close sidebar"
-                  className="grid size-7 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white md:hidden"
+                  className="grid size-9 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white md:hidden"
                 >
-                  <X className="size-4" />
+                  <X className="size-5" />
                 </button>
               </div>
             </div>
@@ -1950,7 +2003,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   setMobileSidebar(false);
                   requestNewChat();
                 }}
-                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98]"
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-zinc-200 active:scale-[0.98] sm:h-9"
               >
                 <SquarePen className="size-4" />
                 New Chat
@@ -2050,10 +2103,10 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
 
           {!activeChat ? (
             <div className="view-in relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-16">
-              <h1 className="text-center text-[26px] font-semibold tracking-tight sm:text-[32px]">
+              <h1 className="text-center text-[23px] leading-tight font-semibold tracking-tight sm:text-[32px]">
                 {welcome}
               </h1>
-              <div className="mt-6 w-full max-w-3xl">{composer}</div>
+              <div className="mt-5 w-full max-w-3xl sm:mt-6">{composer}</div>
 
               {liveStep && (
                 <div
@@ -2110,7 +2163,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                 <div ref={scrollRef} onScroll={onScroll} className="h-full overflow-y-auto">
                   <div
                     key={activeChat.id}
-                    className="chat-thread mx-auto w-full max-w-3xl space-y-7 px-4 py-6"
+                    className="chat-thread mx-auto w-full max-w-3xl space-y-5 px-3 py-5 sm:space-y-7 sm:px-4 sm:py-6"
                   >
                     {activeChat.messages.map((message, index) => (
                       <MessageBubble
@@ -2153,7 +2206,7 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
               </div>
 
               <div className="shrink-0">
-                <div className="mx-auto w-full max-w-3xl px-4 pb-3">
+                <div className="mx-auto w-full max-w-3xl px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-3">
                   {liveStep && (
                     <div
                       className="mb-2 flex items-center gap-2 px-2 text-[12px] text-muted-foreground"
@@ -2593,8 +2646,8 @@ function MessageBubble({
               aria-pressed={action.active || undefined}
               title={action.label}
               className={cn(
-                "inline-flex h-7 items-center gap-1 rounded-md transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97]",
-                action.wide ? "px-1.5 text-[11.5px]" : "w-7 justify-center",
+                "inline-flex h-8 items-center gap-1 rounded-md transition-colors hover:bg-accent hover:text-foreground active:scale-[0.97] sm:h-7",
+                action.wide ? "px-2 text-[11.5px] sm:px-1.5" : "w-8 justify-center sm:w-7",
                 action.active && "text-foreground",
               )}
             >

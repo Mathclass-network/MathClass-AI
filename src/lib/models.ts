@@ -7,6 +7,8 @@
  * saved state on the server — they only shape how the assistant writes.
  */
 
+import { providerForModel } from "@/lib/providers";
+
 export type ModelOption = {
   id: string;
   label: string;
@@ -135,6 +137,26 @@ export function pickVisionModel(current: string, options: ModelOption[]): string
   }
   const fallback = options.find((option) => isVisionModel(option.id));
   return fallback?.id ?? current;
+}
+
+/**
+ * Models to try after the selected one fails, best first. A model from a
+ * different provider comes first, so an outage at Puter, Groq or Google does
+ * not end the turn, then a second model from the same provider.
+ */
+export function modelFallbacks(selected: string, options: ModelOption[]): ModelOption[] {
+  const provider = providerForModel(selected)?.provider ?? "puter";
+  const others = options.filter((option) => option.id !== selected);
+  const different = others.find(
+    (option) => (providerForModel(option.id)?.provider ?? "puter") !== provider,
+  );
+  const same = others.find(
+    (option) =>
+      (providerForModel(option.id)?.provider ?? "puter") === provider &&
+      option.id !== different?.id,
+  );
+  const chain = [different, same].filter((option): option is ModelOption => !!option);
+  return chain.length > 0 ? chain : others.slice(0, 2);
 }
 
 export const DEFAULT_TONE: ToneId = "coach";
