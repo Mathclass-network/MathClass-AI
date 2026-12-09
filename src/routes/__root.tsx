@@ -10,7 +10,6 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/react";
-import { PostHogProvider, usePostHog } from "posthog-js/react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -42,11 +41,9 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  const posthog = usePostHog();
   useEffect(() => {
-    posthog.captureException(error);
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error, posthog]);
+  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -150,45 +147,11 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <PostHogRoot>{children}</PostHogRoot>
+        {children}
         <Scripts />
         <Analytics />
       </body>
     </html>
-  );
-}
-
-function PostHogRoot({ children }: { children: ReactNode }) {
-  const apiKey = import.meta.env["VITE_PUBLIC_POSTHOG_PROJECT_TOKEN"];
-  const apiHost = import.meta.env["VITE_PUBLIC_POSTHOG_HOST"];
-
-  if (!apiKey || !apiHost) {
-    if (typeof window !== "undefined" && import.meta.env.DEV) {
-      const missingVariable = !apiKey
-        ? "VITE_PUBLIC_POSTHOG_PROJECT_TOKEN"
-        : "VITE_PUBLIC_POSTHOG_HOST";
-      throw new Error(
-        `${missingVariable} variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once ${missingVariable} is configured`,
-      );
-    }
-
-    return children;
-  }
-
-  return (
-    <PostHogProvider
-      apiKey={apiKey}
-      options={{
-        api_host: apiHost,
-        capture_exceptions: true,
-        defaults: "2025-05-24",
-        debug: import.meta.env.DEV,
-        // Stitch browser and TanStack Start API activity to the same person/session.
-        tracing_headers: typeof window !== "undefined" ? [window.location.hostname] : [],
-      }}
-    >
-      {children}
-    </PostHogProvider>
   );
 }
 

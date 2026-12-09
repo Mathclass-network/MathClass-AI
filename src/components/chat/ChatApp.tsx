@@ -43,7 +43,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { usePostHog } from "posthog-js/react";
 
 import { AdGate } from "@/components/chat/AdGate";
 import { AgentTrace } from "@/components/chat/AgentTrace";
@@ -122,7 +121,6 @@ import {
 import { thoughtPlan } from "@/lib/thoughts";
 import { cn } from "@/lib/utils";
 import {
-  captureAiToolSpan,
   createAiTraceId,
   listPuterModels,
   loadPuter,
@@ -392,7 +390,6 @@ function errorText(error: unknown): string {
 }
 
 export function ChatApp({ initialChatId = null }: { initialChatId?: string | null } = {}) {
-  const posthog = usePostHog();
   /** The timed "Continue to chat" popup, also behind every second send. */
   const gate = useContinueGate();
   const [chats, setChats] = useState<Chat[]>([]);
@@ -425,8 +422,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   const [memories, setMemories] = useState<Memory[]>([]);
 
   const memoriesRef = useRef<Memory[]>([]);
-  /** Avoid duplicate identity calls while retaining account-switch protection. */
-  const identifiedAccountIdRef = useRef<string | null>(null);
   /** Slug from the address bar, used for the first message in a shared chat. */
   const pendingChatRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -556,17 +551,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     };
   }, []);
 
-  // Identify after a real Puter account is restored or signs in. The UUID is stable;
-  // username is a mutable person property and never an event property.
-  useEffect(() => {
-    if (!account?.signedIn || account.guest || !account.id) return;
-    if (identifiedAccountIdRef.current === account.id) return;
-
-    if (identifiedAccountIdRef.current) posthog.reset();
-    posthog.identify(account.id, account.username ? { username: account.username } : undefined);
-    identifiedAccountIdRef.current = account.id;
-  }, [account, posthog]);
-
   // Mirror every change to the user's Puter KV store, debounced past streaming.
   useEffect(() => {
     if (!hydrated || !account?.signedIn || account.guest) return;
@@ -674,9 +658,9 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     stickRef.current = true;
   }, []);
 
-  /** Every second click of a new chat button waits behind the popup. */
+  /** Every second new chat click opens the link, then waits behind the popup. */
   const requestNewChat = useCallback(() => {
-    gate.request(newChat);
+    gate.request(newChat, { openLink: true });
   }, [gate, newChat]);
 
   useEffect(() => {
@@ -726,7 +710,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     ai: AiTraceContext = {
       sessionId: chat.id,
       traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
     },
   ) {
     const seed = chat.messages
@@ -769,7 +752,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     setModes(list);
     saveModes(list);
     chooseTone(modeToneId(mode.id));
-    posthog.capture("custom_mode_created");
     toast("Mode created", { description: `${mode.name} is now the active mode.` });
   }
 
@@ -907,7 +889,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
         const remote = await loadCloudChats();
         if (remote.length > 0) setChats((previous) => mergeChats(previous, remote));
         setSyncState("saved");
-        posthog.capture("cloud_sync_enabled");
         toast("Chats now sync with your Puter account", {
           description:
             "Text history is saved across devices. Attached images stay in this browser.",
@@ -927,8 +908,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
   }
 
   async function stopCloudSync() {
-    posthog.reset();
-    identifiedAccountIdRef.current = null;
     try {
       await signOutOfPuter();
     } catch {
@@ -1178,13 +1157,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
           try {
             const local = isMemoryTool(call.name);
             const result = await runToolCall(call.name, call.input);
-            captureAiToolSpan(ai, {
-              parentId: turn.aiSpanId,
-              name: call.name,
-              input: call.input,
-              output: { ok: result.ok, is_error: result.isError, text: result.text },
-              latencyMs: performance.now() - startedAt,
-            });
             history.push({ role: "tool", tool_call_id: call.id, content: result.text });
             patchStep(stepId, {
               status: result.ok ? "done" : "error",
@@ -1198,13 +1170,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
                   : `${formatBytes(result.text)} · ${result.ok ? "loaded" : "tool reported an error"}`,
             });
           } catch (caught) {
-            captureAiToolSpan(ai, {
-              parentId: turn.aiSpanId,
-              name: call.name,
-              input: call.input,
-              latencyMs: performance.now() - startedAt,
-              error: caught,
-            });
             const message = errorText(caught);
             history.push({
               role: "tool",
@@ -1403,13 +1368,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
       ...(attached ? { image: attached } : {}),
       steps: [],
     };
-    posthog.capture("chat_message_sent", {
-      has_image: Boolean(attached),
-      conversation_state: activeChat ? "existing" : "new",
-      model,
-      tone,
-    });
-
     const assistantId = uid();
     const assistantMessage: Message = {
       id: assistantId,
@@ -1423,7 +1381,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const ai: AiTraceContext = {
       sessionId: chatId,
       traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
     };
     pendingChatRef.current = chatId;
 
@@ -1449,11 +1406,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     }
 
     const reply = await runTurn({ chatId, assistantId, prior, ai });
-    if (reply.trim()) {
-      posthog.capture("chat_response_completed", {
-        has_image: Boolean(attached),
-      });
-    }
 
     // The first answer names the thread, so the sidebar reads like topics.
     if (!activeChat) {
@@ -1505,7 +1457,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     if (overSendBudget()) return;
 
     const assistantId = uid();
-    posthog.capture("chat_response_regenerated");
     setError(null);
     stickRef.current = true;
     setChats((previous) =>
@@ -1523,7 +1474,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const ai: AiTraceContext = {
       sessionId: chatId,
       traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
     };
     await runTurn({ chatId, assistantId, prior, ai });
   }
@@ -1541,7 +1491,6 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const edited: Message = { ...target, content: next };
     const prior = [...chat.messages.slice(0, index), edited];
     const assistantId = uid();
-    posthog.capture("chat_prompt_edited");
     setError(null);
     stickRef.current = true;
     setChats((previous) =>
@@ -1559,18 +1508,11 @@ export function ChatApp({ initialChatId = null }: { initialChatId?: string | nul
     const ai: AiTraceContext = {
       sessionId: chatId,
       traceId: createAiTraceId(),
-      capture: (event, properties) => posthog.capture(event, properties),
     };
     await runTurn({ chatId, assistantId, prior, ai });
   }
 
   function setFeedback(chatId: string, messageId: string, value: "up" | "down") {
-    const message = chats
-      .find((chat) => chat.id === chatId)
-      ?.messages.find((entry) => entry.id === messageId);
-    posthog.capture("chat_response_rated", {
-      rating: message?.feedback === value ? "cleared" : value,
-    });
     setChats((previous) =>
       previous.map((chat) =>
         chat.id !== chatId

@@ -20,7 +20,6 @@ A ChatGPT-style AI chat agent. It researches the web, reads images, draws charts
 | `GOOGLE_AI_STUDIO_API_KEY`                                       | No          | Enables the Gemini models (`gemini:…`). `GEMINI_API_KEY` also works. |
 | `VITE_SITE_URL`                                                  | No          | Canonical origin of your deployment, used for SEO links.             |
 | `VITE_CHAT_DOMAIN`                                               | No          | Gives each chat its own subdomain, e.g. `chat.example.com`.          |
-| `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` / `VITE_PUBLIC_POSTHOG_HOST` | No          | PostHog analytics.                                                   |
 
 There is **no OpenAI key to set**: AI model calls use Puter's guest session unless you pick a provider model below.
 

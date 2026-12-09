@@ -46,7 +46,7 @@ export function ContinueGate({
           </DialogTitle>
           <DialogDescription className="mt-0.5 text-[11.5px] text-muted-foreground">
             {hasLink
-              ? "Continue opens a link in a background tab, then finishes what you clicked."
+              ? "The link opens in a background tab. Continue finishes what you clicked."
               : "Continue carries on with what you clicked."}
           </DialogDescription>
         </div>

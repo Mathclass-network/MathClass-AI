@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { jsonResponse } from "@/server/http.server";
-import { logPostHog } from "@/server/posthog-logs.server";
 import { checkWebBudget } from "@/server/web-budget.server";
 import {
   readUserKeys,
@@ -46,16 +45,10 @@ export const Route = createFileRoute("/api/web/search")({
         }
 
         try {
-          const { sources, providers } = await searchWeb(query.slice(0, 400), numResults, keys);
-          logPostHog("info", "web research search completed", {
-            operation: "search",
-            provider_count: providers.length,
-            result_count: sources.length,
-          });
+          const { sources } = await searchWeb(query.slice(0, 400), numResults, keys);
           return jsonResponse({ sources });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Web search failed.";
-          logPostHog("error", "web research search failed", { operation: "search" });
           console.error("[exa] search failed:", message);
           return jsonResponse({ error: message }, 502);
         }

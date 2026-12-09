@@ -168,7 +168,8 @@ export type AiCaptureEvent = "$ai_generation" | "$ai_span";
 export type AiTraceContext = {
   sessionId: string;
   traceId: string;
-  capture: (event: AiCaptureEvent, properties: Record<string, unknown>) => void;
+  /** Optional analytics sink. When unset, traces are not captured. */
+  capture?: (event: AiCaptureEvent, properties: Record<string, unknown>) => void;
 };
 
 function stringField(value: unknown): string {
@@ -208,7 +209,7 @@ function captureAi(
   properties: Record<string, unknown>,
 ): void {
   try {
-    context.capture(event, properties);
+    context.capture?.(event, properties);
   } catch {
     // Observability must never affect the model request or its UI.
   }

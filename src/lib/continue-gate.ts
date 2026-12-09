@@ -18,9 +18,9 @@ export function gateLink(): string | null {
 /**
  * Open the configured link in a background tab.
  *
- * The click is the browser's own activation, so no popup blocker gets in the
- * way. Most browsers keep this page in front; if one focuses the new tab, the
- * popup still closes and the action still runs.
+ * Call it from a click handler: the click is the browser's own activation, so
+ * no popup blocker gets in the way. Most browsers keep this page in front; if
+ * one focuses the new tab, the popup still closes and the action still runs.
  */
 export function openGateLink(): boolean {
   const href = gateLink();
