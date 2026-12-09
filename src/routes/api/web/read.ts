@@ -42,6 +42,7 @@ export const Route = createFileRoute("/api/web/read")({
         try {
           const source = await readPage(raw, keys);
           if (!source) {
+            console.warn("[web] page unavailable:", raw);
             return jsonResponse({ error: "That page couldn't be read." }, 404);
           }
           return jsonResponse({ source });

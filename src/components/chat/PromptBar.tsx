@@ -257,8 +257,8 @@ export default function PromptBar({
         className,
       )}
     >
-      <div className="rounded-[17px] bg-[var(--surface)] p-4 pb-3 shadow-[var(--shadow-composer)] sm:p-5 sm:pb-4">
-        <div className="relative mb-6">
+      <div className="rounded-[17px] bg-[var(--surface)] p-3.5 pb-3 shadow-[var(--shadow-composer)] sm:p-5 sm:pb-4">
+        <div className="relative mb-5 sm:mb-6">
           <textarea
             ref={fieldRef}
             value={value}
@@ -377,7 +377,7 @@ export default function PromptBar({
                   aria-haspopup="listbox"
                   aria-expanded={openPanel === "model"}
                   onClick={() => togglePanel("model")}
-                  className="flex min-w-0 max-w-[8.5rem] items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-semibold text-zinc-300 transition-colors duration-200 ease-out hover:bg-foreground/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[12rem]"
+                  className="flex min-w-0 max-w-[6.5rem] items-center gap-1 rounded-full px-2 py-1.5 text-[12.5px] font-semibold text-zinc-300 transition-colors duration-200 ease-out hover:bg-foreground/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[12rem] sm:px-2.5 sm:text-[13px]"
                 >
                   <span className="truncate">{modelLabel}</span>
                   <ChevronDown

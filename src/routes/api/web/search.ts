@@ -45,7 +45,10 @@ export const Route = createFileRoute("/api/web/search")({
         }
 
         try {
-          const { sources } = await searchWeb(query.slice(0, 400), numResults, keys);
+          const { sources, providers } = await searchWeb(query.slice(0, 400), numResults, keys);
+          console.info(
+            `[web] search done (${providers.length} providers, ${sources.length} results)`,
+          );
           return jsonResponse({ sources });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Web search failed.";

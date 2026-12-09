@@ -42,6 +42,7 @@ type PuterGlobal = {
   ai: {
     chat: (m: unknown, o?: Record<string, unknown>) => Promise<unknown>;
     listModels?: (provider?: string) => Promise<unknown>;
+    txt2img?: (prompt: string, options?: Record<string, unknown>) => Promise<unknown>;
   };
   auth: {
     isSignedIn: () => boolean;
@@ -168,7 +169,7 @@ export type AiCaptureEvent = "$ai_generation" | "$ai_span";
 export type AiTraceContext = {
   sessionId: string;
   traceId: string;
-  /** Optional analytics sink. When unset, traces are not captured. */
+  /** Optional observer for spans; nothing is captured when it is omitted. */
   capture?: (event: AiCaptureEvent, properties: Record<string, unknown>) => void;
 };
 

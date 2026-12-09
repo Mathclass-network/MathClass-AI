@@ -83,6 +83,8 @@ describe("the first message of a chat", () => {
       { timeout: 3000 },
     );
     expect(calls.count).toBeGreaterThan(1);
+    // A finished trace is folded away; one click on the heading opens it.
+    fireEvent.click(screen.getByRole("button", { name: /Thought/ }));
     expect(screen.getByText("Writing the answer")).toBeInTheDocument();
   });
 

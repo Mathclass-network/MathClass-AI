@@ -33,7 +33,7 @@ describe("empty-state presets", () => {
 
     expect(await screen.findByRole("button", { name: "Search this site" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New Chat" })).toBeInTheDocument();
-    expect(document.querySelector(".lucide-panel-left")).toBeTruthy();
+    expect(document.querySelector(".lucide-panel-left-close")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Connect/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Apps")).not.toBeInTheDocument();
 
